@@ -9,6 +9,14 @@
   floor first and says so explicitly. On older Git, the comparison tests skip with
   that reason instead of reporting 33 failures; version-independent tests cover
   the new error path.
+- Notebook parse failures found by the real-world corpus (401 errors to 8; the
+  remaining 8 are genuinely invalid source):
+  - Scala, .NET, SQL, and R notebooks (by `language_info`/`kernelspec`) are no
+    longer parsed as Python; only their `%%pyspark` cells are analyzed.
+  - Synapse `%%pyspark` cells are analyzed instead of silently skipped.
+  - IPython `x = !cmd`, backslash-continued `!`/`%` lines, and a cell's leading
+    indentation no longer cause syntax errors; `x = %magic` and automagic
+    `pip install` are opaque like other line magics.
 
 ## 0.8.0 — 2026-10-19
 

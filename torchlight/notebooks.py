@@ -5,6 +5,7 @@
 
 import ast
 import json
+import re
 from pathlib import Path
 
 from torchlight.analysis import SparkAnalyzer, format_syntax_error, parse_source
@@ -12,7 +13,26 @@ from torchlight.diagnostics import Finding
 from torchlight.plugins import Plugin
 from torchlight.suppressions import apply_suppressions
 
-PYTHON_CELL_MAGICS = {"capture", "debug", "prun", "time", "timeit"}
+# %%pyspark is Synapse's explicit Python cell, including in Scala/.NET notebooks.
+PYTHON_CELL_MAGICS = {"capture", "debug", "prun", "time", "timeit", "pyspark"}
+# IPython: `files = !ls`, `result = %timeit f()` and automagic `pip install x`.
+SHELL_ASSIGNMENT = re.compile(r"(\s*[A-Za-z_][\w.]*\s*=\s*)!")
+MAGIC_ASSIGNMENT = re.compile(r"[A-Za-z_][\w.]*\s*=\s*%(?!%)")
+AUTOMAGIC = re.compile(r"(pip|conda)\s+(install|uninstall)\b")
+
+
+def notebook_is_python(notebook: dict) -> bool:
+    """Scala, .NET, SQL and R notebooks are not Python; unknown defaults to Python."""
+    metadata = notebook.get("metadata")
+    if isinstance(metadata, dict):
+        # language_info reflects the cells' language; Synapse can leave a Python
+        # kernelspec on a notebook whose cells are Scala.
+        for section, field in (("language_info", "name"), ("kernelspec", "language")):
+            value = metadata.get(section)
+            value = value.get(field) if isinstance(value, dict) else None
+            if isinstance(value, str) and value.strip():
+                return any(name in value.lower() for name in ("python", "pyspark"))
+    return True
 
 
 def prepare_cell(source: str) -> str | None:
@@ -23,9 +43,40 @@ def prepare_cell(source: str) -> str | None:
         if not magic or magic[0] not in PYTHON_CELL_MAGICS:
             return None
 
-    return "".join(
-        "\n" if line.lstrip().startswith(("%", "!")) else line for line in lines
-    )
+    cleaned, continued = [], False
+    for line in lines:
+        assignment = SHELL_ASSIGNMENT.match(line)
+        if continued or line.lstrip().startswith(("%", "!")):
+            cleaned.append("\n")
+        elif assignment:
+            cleaned.append(f"{assignment[1]}None\n")
+        else:
+            cleaned.append(line)
+            continue
+        # IPython joins backslash-continued magic and shell lines.
+        continued = line.rstrip("\r\n").endswith("\\")
+    return "".join(cleaned)
+
+
+def _parse_dedented(source: str, filename: str) -> ast.Module:
+    """IPython strips the first line's indentation from every line that shares it."""
+    lines = source.splitlines(keepends=True)
+    first = next((line for line in lines if line.strip()), "")
+    prefix = first[: len(first) - len(first.lstrip(" \t"))]
+    if not prefix:
+        return parse_source(source, filename)
+    stripped = {n for n, line in enumerate(lines, 1) if line.startswith(prefix)}
+    tree = parse_source("".join(line.removeprefix(prefix) for line in lines), filename)
+    # Report columns in the cell as written, as the Databricks decoder does.
+    for node in ast.walk(tree):
+        for line_attribute, column_attribute in (
+            ("lineno", "col_offset"),
+            ("end_lineno", "end_col_offset"),
+        ):
+            if getattr(node, line_attribute, None) in stripped:
+                column = getattr(node, column_attribute)
+                setattr(node, column_attribute, column + len(prefix))
+    return tree
 
 
 def _parse_cell(source: str, filename: str) -> tuple[ast.Module, str] | None:
@@ -41,8 +92,12 @@ def _parse_cell(source: str, filename: str) -> tuple[ast.Module, str] | None:
                 magic = stripped[1:].split(maxsplit=1)
                 if magic and magic[0] != "matplotlib":
                     return None
+            if MAGIC_ASSIGNMENT.match(stripped) or AUTOMAGIC.match(stripped):
+                return None
         cleaned = prepare_cell(source)
-        return None if cleaned is None else (parse_source(cleaned, filename), cleaned)
+        if cleaned is None:
+            return None
+        return _parse_dedented(cleaned, filename), cleaned
 
 
 def scan_notebook(
@@ -83,6 +138,7 @@ def scan_notebook_source(
     findings = []
     errors = []
     analyzer = SparkAnalyzer(str(path), assume_sessions, plugins=plugins)
+    python = notebook_is_python(notebook)
     number = 0
     for index, cell in enumerate(cells, 1):
         if not isinstance(cell, dict):
@@ -99,6 +155,10 @@ def scan_notebook_source(
         filename = f"{path}:cell {number}"
         if not isinstance(source, str):
             errors.append(f"{filename}: source must be a string or a list of strings")
+            analyzer.forget()
+            continue
+        if not python and not re.match(r"\s*%%pyspark\b", source):
+            # Not Python: nothing to analyze, and shared Spark state is opaque.
             analyzer.forget()
             continue
         try:
