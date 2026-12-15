@@ -251,7 +251,7 @@ class NotebookTests(TemporaryFiles):
                 self.assertIn(message, errors[0])
 
     def test_non_python_notebooks_are_skipped_except_pyspark_cells(self):
-        # Real-world corpus: Synapse Scala/.NET/SQL notebooks produced 370 errors.
+        # Real-world corpus: Synapse Scala/.NET/SQL notebooks produced 383 errors.
         cells = [
             {"cell_type": "code", "source": "val df = spark.read.parquet(path)"},
             {"cell_type": "code", "source": "%%pyspark\n" + SETUP + "df.collect()"},

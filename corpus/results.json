@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "totals": {
-    "TL001": 22,
+    "TL001": 6,
     "TL002": 1,
     "TL003": 2,
     "TL004": 0,
@@ -23,12 +23,10 @@
       }
     },
     "aws-glue-samples": {
-      "exit_code": 1,
+      "exit_code": 0,
       "crashed": false,
       "errors": [],
-      "findings": {
-        "TL001": 7
-      }
+      "findings": {}
     },
     "synapseml": {
       "exit_code": 1,
@@ -100,12 +98,10 @@
       }
     },
     "delta": {
-      "exit_code": 1,
+      "exit_code": 0,
       "crashed": false,
       "errors": [],
-      "findings": {
-        "TL001": 9
-      }
+      "findings": {}
     }
   }
 }

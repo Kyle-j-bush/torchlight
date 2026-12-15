@@ -17,6 +17,21 @@
   - IPython `x = !cmd`, backslash-continued `!`/`%` lines, and a cell's leading
     indentation no longer cause syntax errors; `x = %magic` and automagic
     `pip install` are opaque like other line magics.
+- TL001 false positives found by the real-world corpus (22 TL001 findings to 6,
+  no suggested-useful finding removed):
+  - `spark.sql()` with literal `SHOW`, `DESCRIBE`/`DESC`, `EXPLAIN`, or `VACUUM`
+    (not `DRY RUN`) is catalog metadata, not a tracked DataFrame.
+  - Literal SQL ending in `LIMIT n`, or a global `SELECT COUNT(...)` without
+    grouping, windows, set operations, or generators, is a row bound.
+  - `createDataFrame()` with literal rows is bounded by their number.
+
+### Added
+
+- A [real-world corpus benchmark](docs/benchmarks/real-world-corpus.md): 12
+  permissively licensed PySpark projects pinned by commit, `make benchmark` to
+  fetch and scan them, and a labeling sheet (`corpus/findings.csv`) with
+  agent-suggested, unreviewed labels for the maintainer to confirm.
+- Three `corpus-` synthetic regression cases (71 total) for those patterns.
 
 ## 0.8.0 — 2026-10-19
 
