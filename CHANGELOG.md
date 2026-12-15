@@ -42,7 +42,7 @@
   AWS Glue interactive sessions, sparkmagic PySpark), detected from notebook
   metadata, and Databricks `.py` exports treat `spark` as a SparkSession without
   `--assume-spark-session`. It survives opaque cells such as `%run` and `%pip`.
-  10 new findings on the real-world corpus (labeled in `corpus/findings.csv`).
+  10 new findings on the real-world corpus, 1 useful (precision 33% to 21%).
 
 ## 0.8.0 — 2026-10-19
 

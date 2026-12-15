@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "totals": {
-    "TL001": 6,
+    "TL001": 15,
     "TL002": 1,
-    "TL003": 2,
+    "TL003": 3,
     "TL004": 0,
     "TL005": 0
   },
@@ -33,16 +33,18 @@
       "crashed": false,
       "errors": [],
       "findings": {
-        "TL001": 2
+        "TL001": 5
       }
     },
     "azure-synapse-samples": {
-      "exit_code": 2,
+      "exit_code": 1,
       "crashed": false,
       "errors": [
         "Notebooks/PySpark/Obtain credentials with TokenLibrary.ipynb:cell 1: syntax error: invalid syntax (line 1)"
       ],
-      "findings": {}
+      "findings": {
+        "TL003": 1
+      }
     },
     "de-databricks-cookbook": {
       "exit_code": 1,
@@ -53,29 +55,35 @@
       }
     },
     "azure-databricks-cookbook": {
-      "exit_code": 2,
+      "exit_code": 1,
       "crashed": false,
       "errors": [
         "Chapter02/Code/2_8.Reading and Writing data from and to Json including nested json.ipynb:cell 8: syntax error: unexpected indent (line 3)",
         "Chapter07/7.1-End-to-End Data Pipeline.ipynb:cell 6: syntax error: unterminated string literal (detected at line 8) (line 8)"
       ],
-      "findings": {}
+      "findings": {
+        "TL001": 2
+      }
     },
     "essential-pyspark": {
-      "exit_code": 2,
+      "exit_code": 1,
       "crashed": false,
       "errors": [
         "Chapter09/ml-lifecycle.py:cell 11: syntax error: invalid character '\u201c' (U+201C) (line 127)"
       ],
-      "findings": {}
+      "findings": {
+        "TL001": 2
+      }
     },
     "databricks-lakehouse-apps": {
-      "exit_code": 2,
+      "exit_code": 1,
       "crashed": false,
       "errors": [
         "chapter04/Update Autoscaling Mode.py:cell 2: syntax error: ':' expected after dictionary key (line 38)"
       ],
-      "findings": {}
+      "findings": {
+        "TL001": 2
+      }
     },
     "python-deequ": {
       "exit_code": 1,
