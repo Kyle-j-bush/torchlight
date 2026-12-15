@@ -32,7 +32,12 @@
   fetch and scan them, and a labeling sheet (`corpus/findings.csv`). All 25
   findings are labeled by two AI reviews at the maintainer's request (not human
   reviewed): precision 12% on v0.8.0 and 33% after the TL001 fixes.
-- Three `corpus-` synthetic regression cases (71 total) for those patterns.
+- Three `corpus-` synthetic regression cases for those patterns.
+- `Optional[DataFrame]`, `Union[DataFrame, None]`, and `DataFrame | None`
+  parameter annotations are recognized like `DataFrame`, and calls to same-file
+  functions annotated `-> DataFrame` return a tracked DataFrame (bounded only
+  when every `return` is). Two new synthetic cases (73 total). No change on the
+  real-world corpus.
 
 ## 0.8.0 — 2026-10-19
 
