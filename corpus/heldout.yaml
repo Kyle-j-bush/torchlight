@@ -1,0 +1,120 @@
+# HELD-OUT real-world PySpark corpus: EVALUATION ONLY.
+#
+# Selected 2026-12-14 on license, size, variety and independence BEFORE any
+# Torchlight run on these repos. Never used to tune rules: measure on it, and
+# freeze a new held-out set if a rule is ever changed because of it.
+# No repo, fork, copy, org or book series shared with corpus/manifest.yaml
+# (dev set); scripts/fetch_corpus.py fails on duplicate names or URLs.
+#
+# Only permissive licenses (verified via the GitHub API license field and the
+# LICENSE file at the pinned commit). Third-party code is fetched by
+# `python -m scripts.fetch_corpus --manifest corpus/heldout.yaml` into
+# corpus/repos/ (gitignored) and is never committed, imported or executed.
+# Counts come from `--stats`, with the same definitions as corpus/manifest.yaml.
+# Totals: 8 repos, 806 files (102 notebooks), 64,862 PySpark lines. Streaming
+# code in 4 repos, pyspark.ml in 4, Databricks .py source exports in 2.
+#
+# Skipped candidates (decided on metadata, license and size only):
+#   treeverse/lakeFS-samples                  Business Source License 1.1
+#   jadianes/spark-py-notebooks               mixed third-party content (API: NOASSERTION)
+#   databricks/Spark-The-Definitive-Guide     API license NOASSERTION (license.md says Apache-2.0)
+#   ankurchavda/streamify                     no license
+#   AlexIoannides/pyspark-example-project     no license
+#   krishnaik06/Pyspark-With-Python           GPL-3.0
+#   OpenEducationAnalytics/OEA                CC-BY-4.0 (not a permissive code license)
+#   databricks/LearningSparkV2                only 7 .py files; notebooks are .dbc/Scala
+#   holdenk/high-performance-spark-examples   fork, and mostly Scala
+#   Nike-Inc/spark-expectations               same org as dev koheesio
+#   mrpowers-io/mack, chispa                  same org/author as dev quinn
+#   PacktPublishing/* (any other book)        same book series as 4 dev repos
+#   aws-samples/*, awslabs/*, GoogleCloudPlatform/*, Azure-Samples/*
+#                                             same orgs as dev Glue/deequ/Dataproc/Synapse samples
+#   microsoft/fabric-samples                  Fabric data-science notebooks reuse SynapseML (dev)
+#   JohnSnowLabs/spark-nlp-workshop           too large (1,641 notebooks, ~1.6 GB)
+#   databricks/koalas, hi-primus/optimus      very large libraries that would dominate the set
+#   moj-analytical-services/splink            Spark is one of several backends (small fraction)
+#   databricks/docker-spark-iceberg           archived; 10 small notebooks
+#
+# Format: the same strict YAML subset as corpus/manifest.yaml.
+repos:
+  - name: lakehouse-engine
+    url: https://github.com/adidas/lakehouse-engine
+    license: Apache-2.0
+    sha: e3f3803d0f301fbadc89624382f710f2073b35b5
+    committed: 2026-12-14
+    kind: production ETL framework, batch and streaming
+    files: 269
+    notebooks: 0
+    pyspark_files: 102
+    pyspark_lines: 27002
+  - name: butterfree
+    url: https://github.com/quintoandar/butterfree
+    license: Apache-2.0
+    sha: 2b5bb7c595c45608644031d671bf2ba6e3773608
+    committed: 2025-06-06
+    kind: production feature-store ETL library
+    files: 234
+    notebooks: 5
+    pyspark_files: 104
+    pyspark_lines: 13049
+  - name: datacompy
+    url: https://github.com/capitalone/datacompy
+    license: Apache-2.0
+    sha: 92ea5de8e84f6dac4d99c509ed8c22ec622bb77e
+    committed: 2026-12-14
+    kind: DataFrame comparison library (Spark backend)
+    files: 62
+    notebooks: 0
+    pyspark_files: 23
+    pyspark_lines: 11318
+  - name: tensorflowonspark
+    url: https://github.com/yahoo/TensorFlowOnSpark
+    license: Apache-2.0
+    sha: f9c3e5e58bdb5f8d64ac21399dcf32f612ce67f0
+    committed: 2023-04-27
+    kind: distributed ML library and examples
+    files: 44
+    notebooks: 0
+    pyspark_files: 23
+    pyspark_lines: 3354
+  - name: spark-with-python
+    url: https://github.com/tirthajyoti/Spark-with-Python
+    license: MIT
+    sha: 670c35a8e3dc659d4090a3e644f4cecbbd48923f
+    committed: 2020-07-07
+    kind: Jupyter notebooks, DataFrame and ML tutorials
+    files: 45
+    notebooks: 44
+    pyspark_files: 35
+    pyspark_lines: 1296
+  - name: learning-apache-spark
+    url: https://github.com/MingChen0919/learning-apache-spark
+    license: MIT
+    sha: 675210da79cdb99b728deac0e5c1b0f9057a4357
+    committed: 2019-03-03
+    kind: Jupyter notebooks, ML tutorials
+    files: 55
+    notebooks: 53
+    pyspark_files: 50
+    pyspark_lines: 2462
+  - name: databricks-nyc-taxi-workshop
+    url: https://github.com/microsoft/Azure-Databricks-NYC-Taxi-Workshop
+    license: MIT
+    sha: b016eb1b96b45b71a0db4fa90ad661646371f772
+    committed: 2022-11-28
+    kind: Databricks .py notebooks (workshop), batch and streaming
+    files: 52
+    notebooks: 0
+    pyspark_files: 52
+    pyspark_lines: 5359
+    notes: archived upstream
+  - name: spark-streaming-in-python
+    url: https://github.com/LearningJournal/Spark-Streaming-In-Python
+    license: MIT
+    sha: 13fdefae019848cc83c93aaaa3ba4e17af09bfae
+    committed: 2020-09-26
+    kind: Structured Streaming course jobs (.py)
+    files: 45
+    notebooks: 0
+    pyspark_files: 30
+    pyspark_lines: 1022

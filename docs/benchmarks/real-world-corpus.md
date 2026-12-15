@@ -7,8 +7,9 @@ every row: Claude (which also wrote the rule changes) and GPT-6.3 Astra (a
 [second review](https://github.com/Kyle-j-bush/torchlight/pull/27#issuecomment-7720635658)
 that saw the first one's suggestions, so it is not independent). Where they
 disagreed, the [labeling policy](#labeling-policy) below decided. The rules were
-tuned on this same corpus, so post-fix numbers are optimistic: there is no
-held-out set yet (see the [validation protocol](../../benchmarks/real-world-protocol.md)).
+tuned on this same corpus, so post-fix numbers are optimistic. For a number
+not tuned on the same code, see the [held-out corpus](held-out-corpus.md)
+(25% overall; TL003 79%, TL001 0%).
 
 ## Corpus
 
@@ -258,8 +259,8 @@ Noted while reading the code. No new rules were added.
 - Two agents' labels, the second not blind to the first; zero human reviewers. Labeling the emitted findings
   gives precision only. Recall would need an independent audit of the source
   (see the [protocol](../../benchmarks/real-world-protocol.md)).
-- Tuned and evaluated on the same 12 repos. A held-out set split by project is
-  needed before any precision claim.
+- Tuned and evaluated on the same 12 repos. The [held-out
+  corpus](held-out-corpus.md) is the precision figure to quote.
 - The corpus skews toward samples, books and libraries. Proprietary production
   pipelines may look different.
 - Snippets and raw reports are not committed; licenses are permissive, but

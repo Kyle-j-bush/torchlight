@@ -33,6 +33,10 @@
   findings are labeled by two AI reviews at the maintainer's request (not human
   reviewed): precision 12% on v0.8.0 and 33% after the TL001 fixes.
 - Three `corpus-` synthetic regression cases for those patterns.
+- A [held-out corpus](docs/benchmarks/held-out-corpus.md): 8 more projects
+  (`corpus/heldout.yaml`), never used for tuning, measured once with frozen rules.
+  Two blind AI reviews (κ = 0.71) put precision at 25% overall: TL003 79%,
+  TL002 1 of 4, TL001 0 of 52. `run_corpus --manifest` keeps its outputs separate.
 - `Optional[DataFrame]`, `Union[DataFrame, None]`, and `DataFrame | None`
   parameter annotations are recognized like `DataFrame`, and calls to same-file
   functions annotated `-> DataFrame` return a tracked DataFrame (bounded only
