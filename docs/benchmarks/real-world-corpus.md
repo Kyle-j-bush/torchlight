@@ -55,8 +55,9 @@ make benchmark   # = python -m scripts.fetch_corpus && python -m scripts.run_cor
   `sys.path`. Corpus code is never imported or executed. It records the exit code,
   wall time, scan errors and crashes. Raw JSON, SARIF and stderr go to
   `corpus/out/` (gitignored, because they contain third-party snippets).
-- No `--assume-spark-session`. The platform-provided `spark` global in notebooks
-  is therefore unknown (see [known gaps](#known-gaps-likely-false-negatives)).
+- No `--assume-spark-session`. Until the [platform `spark`
+  change](#follow-up-platform-spark-in-notebooks), the `spark` that Databricks and
+  Synapse notebooks provide was unknown.
 - Outputs: [`corpus/findings.csv`](../../corpus/findings.csv) (committed labeling
   sheet, no source text, with a permalink per finding),
   [`corpus/results.json`](../../corpus/results.json) (per-repo, per-rule counts and
@@ -175,6 +176,31 @@ returns a single path. The two `DESCRIBE HISTORY` rows are small here because th
 tables are fresh demo and test tables; history size in general grows with commits.
 The 71 synthetic regression cases and the unit tests pass.
 
+## Follow-up: platform `spark` in notebooks
+
+Torchlight now treats `spark` as a SparkSession in notebooks whose metadata
+shows a platform that creates one (Databricks, Synapse/Fabric, AWS Glue
+interactive sessions, sparkmagic PySpark) and in Databricks `.py` exports. On
+this corpus that adds **10 findings** (9 TL001, 1 TL003). Both reviews confirmed
+that every one is on a real platform session and a real Spark DataFrame, so
+detection was right each time. Only one is useful: a Synapse tutorial that casts
+all ~96 columns of a CSV with `withColumn` in a loop (TL003).
+
+The other 9 are TL001 in tutorials on small data: plotting conversions of a
+~100 KB panel or a table capped at 10,000 rows by an earlier chapter,
+`groupBy(<few categories>).count()`, and a data-quality rules table. The same
+code with an explicit `SparkSession.builder.getOrCreate()` was already flagged;
+the noise is TL001 not knowing data size, not the platform detection.
+
+| | Before | After platform `spark` |
+| --- | ---: | ---: |
+| Findings | 9 | 19 |
+| Useful | 3 | 4 |
+| Precision | 33% | 21% |
+
+Recall goes up and precision goes down. Whether that trade is worth it is a
+product decision, recorded in the pull request.
+
 ## Labeling policy
 
 Two judgment calls decided every disagreement between the reviews:
@@ -191,13 +217,14 @@ Two judgment calls decided every disagreement between the reviews:
   lesson. Torchlight can't see intent, so TL002 will keep firing on such code;
   that is acceptable, but it isn't useful here.
 
-The three rows where the final label differs from the first-pass suggestion:
+The rows where the final label differs from the first-pass suggestion:
 
 | ID | Suggested | Final | Reason |
 | --- | --- | --- | --- |
 | `ab9333aa9e` | noise | useful | Distinct map keys are unbounded and drive a per-key projection |
 | `3e21e08d8e` | useful | noise | Intentional single-file export of a small tutorial file |
 | `b019581548` | noise | wrong | `DESCRIBE` of a one-column test fixture returns one field row |
+| `6c59490ccd` | useful | noise | An earlier chapter writes the plotted table with `limit(10000)` |
 
 To replace these with a human review, overwrite `label` and `note` in
 [`corpus/findings.csv`](../../corpus/findings.csv) and update this report.
@@ -218,10 +245,11 @@ Noted while reading the code. No new rules were added.
 - **Dict or container receivers.** aws-glue-samples
   `raw["raw_skills"].select(...).collect()`, plus a joined, sorted `.collect()` of
   every skill version that then drives one fetch per row (TL001).
-- **Implicit notebook `spark`.** Databricks and Synapse notebooks use a predefined
-  `spark`. Re-running with `--assume-spark-session spark` adds 9 findings
-  (azure-synapse-samples 6, including one TL004; azure-databricks-cookbook 2;
-  SynapseML 1). These are unlabeled and not in the sheet.
+- **Implicit notebook `spark`.** Fixed for notebooks with platform metadata (see
+  [above](#follow-up-platform-spark-in-notebooks)). Notebooks without it, such as
+  Synapse notebooks saved with a plain `python3` kernel, still need
+  `--assume-spark-session`; doing that for every file adds findings that are not
+  in the sheet.
 - RDD `.collect()` (e.g. `df.rdd.map(...).collect()` in dataproc-templates) is out
   of scope for TL001 by design.
 

@@ -93,7 +93,9 @@ def code_cell_lines(path: Path, cell: int) -> list[str]:
 
 
 def context(path: Path, cell: int | None, line: int) -> str:
-    lines = code_cell_lines(path, cell) if cell else code_lines(path)
+    # Databricks .py exports report physical file lines even with a cell number.
+    notebook = cell and path.suffix == ".ipynb"
+    lines = code_cell_lines(path, cell) if notebook else code_lines(path)
     low, high = max(line - 3, 0), min(line + 2, len(lines))
     return "\n".join(
         f"{'>' if n == line else ' '}{n:>5} | {lines[n - 1]}"
@@ -109,7 +111,7 @@ def finding_rows(repo: dict, report: dict) -> list[dict]:
         cell, line = finding.get("cell"), finding["line"]
         key = f"{repo['name']}|{finding['path']}|{cell}|{line}|{finding['column']}"
         key += f"|{finding['rule_id']}"
-        if cell is None:
+        if cell is None or path.suffix != ".ipynb":
             permalink = f"{base}/{finding['path']}#L{line}"
         else:
             raw = notebook_json_line(path, cell, line)

@@ -41,6 +41,14 @@ not Python, such as Scala, .NET, SQL, or R notebooks, are not parsed as Python.
 Only their `%%pyspark` cells are analyzed. Notebooks without language metadata are
 treated as Python.
 
+Notebooks whose metadata shows a platform that creates a SparkSession named
+`spark` before the first cell treat `spark` as one: Databricks
+(`application/vnd.databricks.v1+notebook` metadata), Synapse and Fabric
+(`synapse_pyspark`, `synapse_spark`, `synapse_sparkdotnet` kernels), AWS Glue
+interactive sessions (`glue_pyspark`), and the sparkmagic PySpark kernel
+(`pysparkkernel`). That session survives opaque cells; rebinding `spark` replaces
+it. Other notebooks still need `--assume-spark-session`.
+
 Torchlight does not load `%run` targets or reconstruct interactive execution.
 
 ## Databricks Python source exports
