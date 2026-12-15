@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "totals": {
+    "TL001": 22,
+    "TL002": 1,
+    "TL003": 2,
+    "TL004": 0,
+    "TL005": 0
+  },
+  "repos": {
+    "koheesio": {
+      "exit_code": 0,
+      "crashed": false,
+      "errors": [],
+      "findings": {}
+    },
+    "dataproc-templates": {
+      "exit_code": 1,
+      "crashed": false,
+      "errors": [],
+      "findings": {
+        "TL003": 2
+      }
+    },
+    "aws-glue-samples": {
+      "exit_code": 1,
+      "crashed": false,
+      "errors": [],
+      "findings": {
+        "TL001": 7
+      }
+    },
+    "synapseml": {
+      "exit_code": 1,
+      "crashed": false,
+      "errors": [],
+      "findings": {
+        "TL001": 2
+      }
+    },
+    "azure-synapse-samples": {
+      "exit_code": 2,
+      "crashed": false,
+      "errors": [
+        "Notebooks/PySpark/Obtain credentials with TokenLibrary.ipynb:cell 1: syntax error: invalid syntax (line 1)"
+      ],
+      "findings": {}
+    },
+    "de-databricks-cookbook": {
+      "exit_code": 1,
+      "crashed": false,
+      "errors": [],
+      "findings": {
+        "TL002": 1
+      }
+    },
+    "azure-databricks-cookbook": {
+      "exit_code": 2,
+      "crashed": false,
+      "errors": [
+        "Chapter02/Code/2_8.Reading and Writing data from and to Json including nested json.ipynb:cell 8: syntax error: unexpected indent (line 3)",
+        "Chapter07/7.1-End-to-End Data Pipeline.ipynb:cell 6: syntax error: unterminated string literal (detected at line 8) (line 8)"
+      ],
+      "findings": {}
+    },
+    "essential-pyspark": {
+      "exit_code": 2,
+      "crashed": false,
+      "errors": [
+        "Chapter09/ml-lifecycle.py:cell 11: syntax error: invalid character '\u201c' (U+201C) (line 127)"
+      ],
+      "findings": {}
+    },
+    "databricks-lakehouse-apps": {
+      "exit_code": 2,
+      "crashed": false,
+      "errors": [
+        "chapter04/Update Autoscaling Mode.py:cell 2: syntax error: ':' expected after dictionary key (line 38)"
+      ],
+      "findings": {}
+    },
+    "python-deequ": {
+      "exit_code": 1,
+      "crashed": false,
+      "errors": [
+        "tutorials/synthetic_data/01-synthetic-data-electronics.ipynb:cell 88: syntax error: invalid syntax (line 1)",
+        "tutorials/synthetic_data/02-synthetic-data-jewelry.ipynb:cell 59: syntax error: invalid syntax (line 1)",
+        "tutorials/synthetic_data/03-synthetic-data-other-products.ipynb:cell 3: syntax error: invalid syntax (line 2)"
+      ],
+      "findings": {
+        "TL001": 1
+      }
+    },
+    "quinn": {
+      "exit_code": 1,
+      "crashed": false,
+      "errors": [],
+      "findings": {
+        "TL001": 3
+      }
+    },
+    "delta": {
+      "exit_code": 1,
+      "crashed": false,
+      "errors": [],
+      "findings": {
+        "TL001": 9
+      }
+    }
+  }
+}
