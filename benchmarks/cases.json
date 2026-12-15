@@ -435,6 +435,27 @@
       "rationale": "SQL contents remain opaque and unexecuted. Conservative invalidation prevents relying on stale Python state after the language boundary.",
       "source": ["# Databricks notebook source", "from pyspark.sql import SparkSession", "spark = SparkSession.builder.getOrCreate()", "events = spark.table('events')", "# COMMAND ----------", "# MAGIC %sql", "# MAGIC SELECT * FROM events", "# COMMAND ----------", "events.collect()"],
       "expected": []
+    },
+    {
+      "name": "corpus-sql-metadata-statements",
+      "description": "SHOW/DESCRIBE/EXPLAIN/VACUUM results are collected for catalog metadata.",
+      "rationale": "Real-world corpus pattern sql-metadata (9 TL001 findings, all judged noise/wrong): these results are sized by tables, columns or commits, not by data. VACUUM without DRY RUN returns one row. A VACUUM DRY RUN file list and an ordinary SELECT still warn.",
+      "source": ["from pyspark.sql import SparkSession", "spark = SparkSession.builder.getOrCreate()", "tables = {r.tableName for r in spark.sql('SHOW TABLES IN db').collect()}", "props = spark.sql(f'SHOW TBLPROPERTIES {name}').collect()", "history = spark.sql('DESCRIBE HISTORY delta.`/tmp/t`')", "first = history.collect()[0]", "info = spark.sql(f'DESCRIBE EXTENDED {name}').filter(\"col_name = 'x'\").collect()", "spark.sql('desc formatted t').collect()", "spark.sql('  -- reclaim space\\n  VACUUM t RETAIN 169 HOURS').collect()", "spark.sql('EXPLAIN SELECT * FROM t').collect()", "spark.sql('VACUUM t DRY RUN').collect()", "spark.sql('SELECT * FROM t').collect()"],
+      "expected": [["TL001", 11, null], ["TL001", 12, null]]
+    },
+    {
+      "name": "corpus-sql-single-row-results",
+      "description": "SQL text that provably bounds rows: global COUNT(*) or a trailing literal LIMIT.",
+      "rationale": "Real-world corpus pattern sql-single-row (5 TL001 findings judged wrong): COUNT(*) without GROUP BY, window, set operation or generator returns one row, and a trailing LIMIT n bounds the whole statement like DataFrame.limit(n). Grouped counts, windowed counts, dynamic limits and limits inside a subquery still warn.",
+      "source": ["from pyspark.sql import SparkSession", "spark = SparkSession.builder.getOrCreate()", "n = spark.sql(f'SELECT COUNT(*) AS cnt FROM {table}').collect()[0]['cnt']", "m = spark.sql('select count(1) from t where x > 0;').collect()", "first = spark.sql(f'SELECT id FROM {table} ORDER BY id DESC LIMIT 1').collect()[0][0]", "top = spark.sql('''SELECT id\nFROM t\nLIMIT 10\n''').collect()", "spark.sql('SELECT country, COUNT(*) FROM t GROUP BY country').collect()", "spark.sql('SELECT COUNT(*) OVER (PARTITION BY a) FROM t').collect()", "spark.sql(f'SELECT * FROM t LIMIT {n}').collect()", "spark.sql('SELECT * FROM (SELECT * FROM t LIMIT 5) JOIN u').collect()"],
+      "expected": [["TL001", 10, null], ["TL001", 11, null], ["TL001", 12, null], ["TL001", 13, null]]
+    },
+    {
+      "name": "corpus-literal-createdataframe",
+      "description": "createDataFrame from rows written literally in the source.",
+      "rationale": "Real-world corpus pattern literal-dataframe (2 TL001 findings judged wrong): a literal list or tuple of rows bounds the result by its length. Data built at runtime (pandas, RDDs, comprehensions, repetition) still warns, as does a later expanding join.",
+      "source": ["from pyspark.sql import SparkSession", "spark = SparkSession.builder.getOrCreate()", "empty = spark.createDataFrame([], 'id: int, a: int')", "print(empty.collect())", "one = spark.createDataFrame(data=[[1, 1]], schema='id: int, a: int')", "one.toPandas()", "spark.createDataFrame(pandas_df).collect()", "spark.createDataFrame([(i,) for i in range(n)]).collect()", "spark.createDataFrame([(1,)] * n).collect()", "one.join(spark.table('events'), 'id').collect()"],
+      "expected": [["TL001", 7, null], ["TL001", 8, null], ["TL001", 9, null], ["TL001", 10, null]]
     }
   ]
 }

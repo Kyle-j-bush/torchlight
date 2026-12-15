@@ -21,3 +21,7 @@ venv/
 !.env.example
 *.pem
 *.key
+
+# Real-world corpus: third-party checkouts and raw scan output (never committed)
+/corpus/repos/
+/corpus/out/

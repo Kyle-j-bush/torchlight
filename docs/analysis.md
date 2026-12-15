@@ -24,11 +24,18 @@ execution order. Spark identities, aliases, bounds, and partition evidence can
 flow between cells. Cell numbers count **code cells only**; line numbers are
 relative to each code cell. Notebook outputs are never executed or analyzed.
 
-Top-level `await`, shell escapes, `%matplotlib`, and Python cell magics
-`capture`, `debug`, `prun`, `time`, and `timeit` are supported with line positions
-preserved. Other magics (including `%run`, `%reset`, and SQL cells) are opaque:
-the cell is skipped and previous state is discarded. Parse errors also discard
-state, produce errors, and allow later cells to be scanned afresh.
+Top-level `await`, shell escapes (including `files = !ls` and backslash-continued
+`!` lines), `%matplotlib`, IPython's removal of a cell's leading indentation, and
+Python cell magics `capture`, `debug`, `prun`, `time`, `timeit`, and Synapse's
+`pyspark` are supported with line and column positions preserved. Other magics
+(including `%run`, `%reset`, `x = %magic`, automagic `pip install`, and SQL cells)
+are opaque: the cell is skipped and previous state is discarded. Parse errors also
+discard state, produce errors, and allow later cells to be scanned afresh.
+
+Notebooks whose `language_info.name` (or, without it, `kernelspec.language`) is
+not Python, such as Scala, .NET, SQL, or R notebooks, are not parsed as Python.
+Only their `%%pyspark` cells are analyzed. Notebooks without language metadata are
+treated as Python.
 
 Torchlight does not load `%run` targets or reconstruct interactive execution.
 

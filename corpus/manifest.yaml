@@ -1,0 +1,137 @@
+# Real-world PySpark corpus for docs/benchmarks/real-world-corpus.md.
+#
+# Selected 2026-12-14 on license, size and variety BEFORE any Torchlight run.
+# Only permissive licenses (verified via the GitHub API and the LICENSE file at
+# the pinned commit). Third-party code is fetched by `python -m scripts.fetch_corpus`
+# into corpus/repos/ (gitignored) and is never committed, imported or executed.
+#
+# Counts come from `python -m scripts.fetch_corpus --stats`:
+#   files          .py + .ipynb files Torchlight scans
+#   notebooks      of which .ipynb
+#   pyspark_files  files that reference Spark (pyspark / SparkSession / spark. / ...)
+#   pyspark_lines  non-blank lines in those files (notebooks: code cells only)
+#
+# Format: a strict YAML subset (flat mappings under `repos:`) so the stdlib
+# reader in scripts/fetch_corpus.py can parse it without PyYAML.
+repos:
+  - name: koheesio
+    url: https://github.com/Nike-Inc/koheesio
+    license: Apache-2.0
+    sha: 0ab37114a8757976733369db629ddc01e0210f0f
+    committed: 2026-10-16
+    kind: production ETL framework
+    files: 196
+    notebooks: 0
+    pyspark_files: 145
+    pyspark_lines: 22962
+  - name: dataproc-templates
+    url: https://github.com/GoogleCloudPlatform/dataproc-templates
+    license: Apache-2.0
+    sha: 416711ca860f4904a93e708dab1dba1ccb68ca07
+    committed: 2026-05-04
+    kind: production ETL templates
+    files: 140
+    notebooks: 9
+    pyspark_files: 74
+    pyspark_lines: 11660
+    notes: archived upstream in 2026; kept as the clearest production-template example
+  - name: aws-glue-samples
+    url: https://github.com/aws-samples/aws-glue-samples
+    license: MIT-0
+    sha: 9a0ea5154928302db530cc121577988f0cf3d18a
+    committed: 2026-12-10
+    kind: production-style Glue ETL jobs and notebooks
+    files: 67
+    notebooks: 21
+    pyspark_files: 54
+    pyspark_lines: 6331
+  - name: synapseml
+    url: https://github.com/microsoft/SynapseML
+    license: MIT
+    sha: fae87fa70ea3dd2b3ef69210870ebf13feb1f196
+    committed: 2026-12-14
+    kind: ML library and example notebooks
+    files: 346
+    notebooks: 63
+    pyspark_files: 202
+    pyspark_lines: 37203
+  - name: azure-synapse-samples
+    url: https://github.com/Azure-Samples/Synapse
+    license: MIT
+    sha: dd9923e4417d70580acf5e93e35053e78580000c
+    committed: 2025-04-17
+    kind: Synapse Spark notebook collection
+    files: 108
+    notebooks: 94
+    pyspark_files: 93
+    pyspark_lines: 6527
+  - name: de-databricks-cookbook
+    url: https://github.com/PacktPublishing/Data-Engineering-with-Databricks-Cookbook
+    license: MIT
+    sha: fa1657c3808c0d520ea19a49f967df510b4f627d
+    committed: 2024-06-14
+    kind: Databricks notebooks (book), batch and streaming
+    files: 58
+    notebooks: 54
+    pyspark_files: 52
+    pyspark_lines: 2595
+  - name: azure-databricks-cookbook
+    url: https://github.com/PacktPublishing/Azure-Databricks-Cookbook
+    license: MIT
+    sha: 6cb04bb31557f06c7e708c1b605f2dca607fdecc
+    committed: 2023-01-30
+    kind: Databricks notebooks (book), streaming
+    files: 47
+    notebooks: 39
+    pyspark_files: 38
+    pyspark_lines: 2083
+  - name: essential-pyspark
+    url: https://github.com/PacktPublishing/Essential-PySpark-for-Scalable-Data-Analytics
+    license: MIT
+    sha: f8e6b5fcfa6eb3f1c77e9acf7fbcfc6ec6661ef2
+    committed: 2026-04-22
+    kind: course notebooks, ML feature pipelines (Databricks .py and .ipynb)
+    files: 30
+    notebooks: 16
+    pyspark_files: 28
+    pyspark_lines: 1734
+  - name: databricks-lakehouse-apps
+    url: https://github.com/PacktPublishing/Building-Modern-Data-Applications-Using-Databricks-Lakehouse
+    license: MIT
+    sha: ba2ded8c866611b1d5a6d5c11a2b87eb73dbeb31
+    committed: 2024-11-13
+    kind: Databricks .py notebooks (book), DLT and streaming
+    files: 25
+    notebooks: 1
+    pyspark_files: 25
+    pyspark_lines: 1685
+  - name: python-deequ
+    url: https://github.com/awslabs/python-deequ
+    license: Apache-2.0
+    sha: 0d44352890c7cbfe110038446e15f14a13ab7868
+    committed: 2026-09-28
+    kind: data-quality library and tutorial notebooks
+    files: 51
+    notebooks: 21
+    pyspark_files: 39
+    pyspark_lines: 6627
+  - name: quinn
+    url: https://github.com/mrpowers-io/quinn
+    license: Apache-2.0
+    sha: 6114f43600b38698e3eec05a787fe1a958230d4f
+    committed: 2026-10-25
+    kind: PySpark helper library
+    files: 35
+    notebooks: 1
+    pyspark_files: 29
+    pyspark_lines: 3645
+  - name: delta
+    url: https://github.com/delta-io/delta
+    license: Apache-2.0
+    sha: dd28b4a7bfba021bedd52093fc8556e371f32683
+    committed: 2026-12-14
+    kind: Delta Lake Python API, tests and examples
+    files: 66
+    notebooks: 0
+    pyspark_files: 41
+    pyspark_lines: 8596

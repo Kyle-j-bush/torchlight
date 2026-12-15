@@ -4,15 +4,34 @@
 """Read-only Git-base discovery; no checkouts, network requests, or source execution."""
 
 import os
+import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
 from torchlight.identity import project_path
 
+MINIMUM_GIT = (2, 45)
+
 
 class GitError(ValueError):
     """An incomplete comparison must never be presented as a clean scan."""
+
+
+def require_supported_git(root: Path = Path(".")) -> None:
+    """Fail explicitly when Git cannot honor --no-lazy-fetch (added in Git 2.44)."""
+    required = "Git comparison requires Git {}.{} or newer".format(*MINIMUM_GIT)
+    try:
+        output = _git(root, "version")
+    except GitError as exc:
+        if "no-lazy-fetch" in str(exc):
+            raise GitError(
+                f"{required}; the installed Git does not support --no-lazy-fetch"
+            ) from None
+        raise
+    match = re.match(rb"git version (\d+)\.(\d+)", output)
+    if match and (int(match[1]), int(match[2])) < MINIMUM_GIT:
+        raise GitError(f"{required}; found {output.decode().strip()}")
 
 
 def _git(root: Path, *arguments: str) -> bytes:
@@ -61,6 +80,7 @@ class GitComparison:
             raise TypeError("changed_from must be a string")
         if not ref.strip() or "\x00" in ref:
             raise ValueError("changed_from must be a nonempty Git revision")
+        require_supported_git(root)
         root = Path(
             os.fsdecode(_git(root, "rev-parse", "--show-toplevel").removesuffix(b"\n"))
         )
