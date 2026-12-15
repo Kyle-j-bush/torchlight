@@ -11,6 +11,8 @@ python -m pip install -r requirements-dev.txt
 
 On Windows, activate with `.venv\Scripts\Activate.ps1` in PowerShell instead.
 Git comparison tests and distribution verification also require Git 2.45+.
+On older Git (for example Ubuntu 24.04's 2.43), the comparison tests skip and
+print the reason; install a newer Git to run them.
 
 ## Making changes
 

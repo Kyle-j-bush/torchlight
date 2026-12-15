@@ -5,7 +5,6 @@ import contextlib
 import io
 import json
 import os
-import shutil
 import subprocess
 import tempfile
 import unittest
@@ -15,14 +14,55 @@ from unittest.mock import patch
 from torchlight import Config, Scanner
 from torchlight.cli import main
 from torchlight.files import scan_file, scan_source
-from torchlight.git import GitComparison, GitError
+from torchlight.git import GitComparison, GitError, require_supported_git
 
 SOURCE = (
     "from pyspark.sql import DataFrame\ndef export(df: DataFrame):\n    df.collect()\n"
 )
 
 
-@unittest.skipUnless(shutil.which("git"), "Git is required for comparison tests")
+def git_unavailable_reason():
+    """Comparison tests need Git 2.45+ (documented); explain why they skip."""
+    try:
+        require_supported_git()
+    except GitError as exc:
+        return f"comparison tests skipped: {exc}"
+    return None
+
+
+GIT_UNAVAILABLE = git_unavailable_reason()
+
+
+class GitVersionTests(unittest.TestCase):
+    """Runs on any Git, so the documented 2.45+ floor is always enforced."""
+
+    def run_git(self, returncode, stdout=b"", stderr=b""):
+        result = subprocess.CompletedProcess([], returncode, stdout, stderr)
+        return patch("torchlight.git.subprocess.run", return_value=result)
+
+    def test_git_without_no_lazy_fetch_fails_explicitly(self):
+        with self.run_git(129, stderr=b"unknown option: --no-lazy-fetch\nusage"):
+            with self.assertRaisesRegex(GitError, r"requires Git 2\.45 or newer"):
+                GitComparison.from_ref(Path("."), "HEAD")
+
+    def test_versions_below_minimum_fail_explicitly(self):
+        for output in (b"git version 2.44.2\n", b"git version 1.9.0\n"):
+            with self.subTest(output=output), self.run_git(0, output):
+                with self.assertRaisesRegex(GitError, "2.45 or newer; found git"):
+                    require_supported_git()
+
+    def test_supported_versions_pass(self):
+        for output in (
+            b"git version 2.45.0\n",
+            b"git version 2.54.0 (Apple Git-157)\n",
+            b"git version 2.47.1.windows.1\n",
+            b"git version 3.0.0\n",
+        ):
+            with self.subTest(output=output), self.run_git(0, output):
+                require_supported_git()
+
+
+@unittest.skipIf(GIT_UNAVAILABLE, GIT_UNAVAILABLE)
 class GitRepository(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()

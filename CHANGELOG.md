@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `--changed-from` on Git older than 2.44 failed with a cryptic
+  `unknown option: --no-lazy-fetch`. Torchlight now checks the documented Git 2.45+
+  floor first and says so explicitly. On older Git, the comparison tests skip with
+  that reason instead of reporting 33 failures; version-independent tests cover
+  the new error path.
+
 ## 0.8.0 — 2026-10-19
 
 ### Added
