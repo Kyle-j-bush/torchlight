@@ -4,6 +4,7 @@
 """Conservative, local Spark DataFrame analysis without importing or executing Spark."""
 
 import ast
+import re
 from dataclasses import replace
 
 from torchlight.detectors import DETECTORS
@@ -203,13 +204,80 @@ def literal_integer(node: ast.expr) -> int | None:
     return None
 
 
+def first_argument(node: ast.Call, keyword: str) -> ast.expr | None:
+    if node.args:
+        return node.args[0]
+    return next((kw.value for kw in node.keywords if kw.arg == keyword), None)
+
+
 def integer_argument(node: ast.Call, keyword: str) -> int | None:
-    argument = (
-        node.args[0]
-        if node.args
-        else next((kw.value for kw in node.keywords if kw.arg == keyword), None)
-    )
+    argument = first_argument(node, keyword)
     return literal_integer(argument) if argument is not None else None
+
+
+def sql_text(node: ast.Call) -> str | None:
+    """Literal SQL passed to spark.sql(); interpolated values become opaque `_`."""
+    argument = first_argument(node, "sqlQuery")
+    if isinstance(argument, ast.BinOp) and isinstance(argument.op, ast.Mod):
+        argument = argument.left  # "... %s" % values
+    elif (
+        isinstance(argument, ast.Call)
+        and isinstance(argument.func, ast.Attribute)
+        and argument.func.attr == "format"
+    ):
+        argument = argument.func.value  # "... {}".format(values)
+    if isinstance(argument, ast.Constant) and isinstance(argument.value, str):
+        return argument.value
+    if isinstance(argument, ast.JoinedStr):
+        return "".join(
+            part.value if isinstance(part, ast.Constant) else "_"
+            for part in argument.values
+        )
+    return None
+
+
+SQL_COMMENTS = re.compile(r"--[^\n]*|/\*.*?\*/", re.DOTALL)
+# Results describe the catalog or plan (tables, columns, commits), not data rows.
+SQL_METADATA = {"DESC", "DESCRIBE", "EXPLAIN", "SHOW", "VACUUM"}
+# Anything that can make a COUNT(*) query return more than one row.
+SQL_MULTI_ROW = re.compile(
+    r"\b(GROUP\s+BY|OVER|UNION|INTERSECT|EXCEPT|MINUS|CUBE|ROLLUP|GROUPING\s+SETS|"
+    r"LATERAL|EXPLODE|EXPLODE_OUTER|POSEXPLODE|POSEXPLODE_OUTER|INLINE|"
+    r"INLINE_OUTER|STACK)\b",
+    re.IGNORECASE,
+)
+
+
+def sql_statement(text: str) -> str:
+    return " ".join(SQL_COMMENTS.sub(" ", text).split()).rstrip("; ")
+
+
+def sql_is_metadata(text: str) -> bool:
+    words = sql_statement(text).upper().split()
+    # VACUUM returns the table path; DRY RUN lists every file it would delete.
+    return bool(words) and words[0] in SQL_METADATA and "DRY RUN" not in " ".join(words)
+
+
+def sql_row_bound(text: str) -> int | None:
+    """Rows provably bounded by the SQL text: a trailing LIMIT n or a global count."""
+    statement = sql_statement(text)
+    if limit := re.search(r"\bLIMIT\s+(\d+)$", statement, re.IGNORECASE):
+        return int(limit[1])
+    if re.match(r"SELECT\s+COUNT\s*\(", statement, re.IGNORECASE) and not (
+        SQL_MULTI_ROW.search(statement)
+    ):
+        return 1
+    return None
+
+
+def literal_rows(node: ast.Call) -> int | None:
+    """createDataFrame([...]) with rows written in the source bounds its size."""
+    data = first_argument(node, "data")
+    if isinstance(data, (ast.List, ast.Tuple)) and not any(
+        isinstance(element, ast.Starred) for element in data.elts
+    ):
+        return len(data.elts)
+    return None
 
 
 class SparkAnalyzer(ast.NodeVisitor):
@@ -501,8 +569,18 @@ class SparkAnalyzer(ast.NodeVisitor):
             return Value("session", self._origin(node, "SparkSession lookup"))
         if value.kind == "session":
             if name in {"createDataFrame", "range", "sql", "table"}:
+                text = sql_text(node) if name == "sql" else None
+                if text is not None and sql_is_metadata(text):
+                    return None  # catalog metadata, not a data-sized result
                 origin = self._origin(node, f"SparkSession.{name}()")
-                return Value("frame", f"{origin}; session: {value.origin}")
+                bound = (
+                    sql_row_bound(text)
+                    if text is not None
+                    else (literal_rows(node) if name == "createDataFrame" else None)
+                )
+                return Value(
+                    "frame", f"{origin}; session: {value.origin}", row_limit=bound
+                )
             if name == "newSession":
                 return value
         if value.kind == "reader":

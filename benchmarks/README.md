@@ -1,6 +1,6 @@
 # Labeled regression corpus
 
-`cases.json` contains 68 synthetic, labeled Python and notebook cases. Each case
+`cases.json` contains 71 synthetic, labeled Python and notebook cases. Each case
 states its purpose and expected `(rule ID, line, code-cell number)` findings.
 Ordinary Python cases use `null` for the cell number. Databricks source exports
 use physical file lines and exported cell numbers; Jupyter uses code-cell-local
@@ -20,6 +20,10 @@ optional `rationale` field explaining each expectation, including non-findings.
 They exercise longer reader/writer/helper flows, intentional small exports,
 projections, local iterators, and notebook boundaries without executing code.
 Existing schema-1 cases need no new field; old expectations remain unchanged.
+The three `corpus-` cases reproduce false-positive patterns from the
+[real-world corpus](../docs/benchmarks/real-world-corpus.md) (SQL metadata, SQL
+text that bounds rows, literal `createDataFrame` rows) as synthetic code, each
+with guard lines that must still warn.
 In particular, helper-return boundaries can miss real risks, and the analyzer
 currently drops bounds at union even when both inputs have literal limits.
 
