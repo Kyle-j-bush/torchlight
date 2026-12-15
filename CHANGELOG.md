@@ -38,6 +38,11 @@
   functions annotated `-> DataFrame` return a tracked DataFrame (bounded only
   when every `return` is). Two new synthetic cases (73 total). No change on the
   real-world corpus.
+- Notebooks from platforms that create `spark` for you (Databricks, Synapse/Fabric,
+  AWS Glue interactive sessions, sparkmagic PySpark), detected from notebook
+  metadata, and Databricks `.py` exports treat `spark` as a SparkSession without
+  `--assume-spark-session`. It survives opaque cells such as `%run` and `%pip`.
+  10 new findings on the real-world corpus (labeled in `corpus/findings.csv`).
 
 ## 0.8.0 — 2026-10-19
 

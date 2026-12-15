@@ -75,9 +75,10 @@ exclude = ["generated/**", "vendor/**"]
 # assume-spark-session = ["spark"]
 ```
 
-On Databricks, or anywhere a session is provided for you, pass
-`--assume-spark-session spark`. Exported Databricks `.py` notebooks are detected
-automatically. See the [configuration reference](docs/configuration.md) and
+Databricks, Synapse/Fabric, AWS Glue and sparkmagic notebooks, and exported
+Databricks `.py` notebooks, are detected from their metadata, and their predefined
+`spark` is known automatically. Anywhere else a session is provided for you, pass
+`--assume-spark-session spark`. See the [configuration reference](docs/configuration.md) and
 [Databricks notes](docs/databricks.md).
 
 ## CI and pre-commit

@@ -333,6 +333,7 @@ class SparkAnalyzer(ast.NodeVisitor):
         self.assignment_targets: set[str] = set()
         self.class_globals: dict[str, Value] | None = None
         self.parents: dict[ast.AST, ast.AST] = {}
+        self.platform_sessions: dict[str, Value] = {}
         # Values of `return` statements in the function being analyzed.
         self.returned: list[Value | None] | None = None
 
@@ -358,6 +359,14 @@ class SparkAnalyzer(ast.NodeVisitor):
     def forget(self) -> None:
         """Discard stale knowledge after an unparseable or opaque notebook cell."""
         self.state.clear()
+        self.state.update(self.platform_sessions)
+
+    def predefine_session(self, name: str, platform: str) -> None:
+        """A session the notebook platform provides in every cell, even after
+        opaque cells (it survives `%run`, `%sql`, and `%pip` restarts)."""
+        value = Value("session", f"SparkSession '{name}' predefined by {platform}")
+        self.platform_sessions[name] = value
+        self.state.setdefault(name, value)
 
     def _location(self, node: ast.AST) -> Location:
         # AST columns are UTF-8 byte offsets; diagnostics use character columns.

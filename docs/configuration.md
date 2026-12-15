@@ -24,7 +24,7 @@ configuration errors in their structured output. Python config is never executed
 | `select` | All current rule IDs | Rules to enable. `[]` disables all findings, not scan errors. |
 | `ignore` | `[]` | Rules to disable; ignore wins over select. |
 | `exclude` | `[]` | Project-relative file/directory globs; also apply to explicitly named existing paths. |
-| `assume-spark-session` | `[]` | Existing names explicitly treated as SparkSession objects. Names must be Python identifiers, not keywords. |
+| `assume-spark-session` | `[]` | Existing names explicitly treated as SparkSession objects. Names must be Python identifiers, not keywords. Not needed for `spark` in [detected platform notebooks](analysis.md#jupyter-notebook-state). |
 | `baseline` | None | Reviewed baseline JSON path, relative to this configuration file. See [baselines](baselines.md). |
 
 Assumptions are opt-in. Do not copy `spark` into your policy unless your

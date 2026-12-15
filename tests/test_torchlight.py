@@ -299,6 +299,79 @@ class NotebookTests(TemporaryFiles):
                 _, errors = scan_notebook(path)
                 self.assertEqual(len(errors), 1)  # cell 2 was parsed as Python
 
+    def test_platform_notebooks_predefine_spark(self):
+        cells = [
+            {"cell_type": "code", "source": "df = spark.read.parquet(path)"},
+            {"cell_type": "code", "source": "%run ./setup"},  # opaque cell
+            {"cell_type": "code", "source": "spark.table('events').collect()"},
+        ]
+        platforms = {
+            "Databricks notebooks": {"application/vnd.databricks.v1+notebook": {}},
+            "Synapse/Fabric notebooks": {"kernelspec": {"name": "synapse_pyspark"}},
+            "AWS Glue interactive sessions": {"kernelspec": {"name": "glue_pyspark"}},
+            "the sparkmagic PySpark kernel": {"kernelspec": {"name": "pysparkkernel"}},
+        }
+        for platform, metadata in platforms.items():
+            with self.subTest(platform=platform):
+                path = self.write(
+                    "example.ipynb", json.dumps({"metadata": metadata, "cells": cells})
+                )
+                findings, errors = scan_notebook(path)
+                self.assertEqual(errors, [])
+                # The platform session survives the opaque %run cell; `df` doesn't.
+                self.assertEqual(signatures(findings), [("TL001", 1, 3)])
+                self.assertIn(f"predefined by {platform}", findings[0].evidence[0])
+
+    def test_other_notebooks_do_not_predefine_spark(self):
+        cells = [{"cell_type": "code", "source": "spark.table('events').collect()"}]
+        for metadata in (
+            {},
+            {"kernelspec": {"name": "python3"}},
+            {"application/vnd.databricks.v1+notebook": "not a mapping"},
+            {"synapse_widget": {}},  # a Synapse widget alone proves nothing
+        ):
+            with self.subTest(metadata=metadata):
+                path = self.write(
+                    "example.ipynb", json.dumps({"metadata": metadata, "cells": cells})
+                )
+                self.assertEqual(scan_notebook(path), ([], []))
+
+    def test_platform_spark_can_be_rebound(self):
+        cells = [
+            {"cell_type": "code", "source": "spark = make_something_else()"},
+            {"cell_type": "code", "source": "spark.table('events').collect()"},
+        ]
+        path = self.write(
+            "example.ipynb",
+            json.dumps(
+                {
+                    "metadata": {"kernelspec": {"name": "synapse_pyspark"}},
+                    "cells": cells,
+                }
+            ),
+        )
+        self.assertEqual(scan_notebook(path), ([], []))
+
+    def test_databricks_source_predefines_spark(self):
+        path = self.write(
+            "job.py",
+            "# Databricks notebook source\n"
+            "spark.table('events').collect()\n"
+            "# COMMAND ----------\n"
+            "# MAGIC %sql SELECT 1\n"
+            "# COMMAND ----------\n"
+            "spark.table('events').toPandas()\n",
+        )
+        findings, errors = scan_file(path)
+        self.assertEqual(errors, [])
+        self.assertEqual(
+            [(f.rule_id, f.location.line) for f in findings],
+            [("TL001", 2), ("TL001", 6)],
+        )
+        # Without the header it is an ordinary script: `spark` is unknown.
+        plain = self.write("plain.py", "spark.table('events').collect()\n")
+        self.assertEqual(scan_file(plain), ([], []))
+
     def test_synapse_pyspark_cell_magic_is_python(self):
         # Previously skipped as an unknown cell magic: a hidden false negative.
         path = self.notebook(

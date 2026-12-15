@@ -44,6 +44,7 @@ def scan_databricks_source(
     separators = [line for line, comment in comments.items() if comment == SEPARATOR]
     starts, ends = [0, *separators], [*(line - 1 for line in separators), len(lines)]
     analyzer = SparkAnalyzer(str(path), assume_sessions, plugins=plugins)
+    analyzer.predefine_session("spark", "Databricks notebooks")
     findings, errors = [], []
     for cell, (start, end) in enumerate(zip(starts, ends, strict=True), 1):
         decoded = []

@@ -21,6 +21,29 @@ MAGIC_ASSIGNMENT = re.compile(r"[A-Za-z_][\w.]*\s*=\s*%(?!%)")
 AUTOMAGIC = re.compile(r"(pip|conda)\s+(install|uninstall)\b")
 
 
+# Kernels documented to create a SparkSession named `spark` before the first cell.
+PLATFORM_KERNELS = {
+    "synapse_pyspark": "Synapse/Fabric notebooks",
+    "synapse_spark": "Synapse/Fabric notebooks",
+    "synapse_sparkdotnet": "Synapse/Fabric notebooks",
+    "glue_pyspark": "AWS Glue interactive sessions",
+    "pysparkkernel": "the sparkmagic PySpark kernel",
+}
+DATABRICKS_METADATA = "application/vnd.databricks.v1+notebook"
+
+
+def notebook_platform(notebook: dict) -> str | None:
+    """The platform that predefines `spark`, from notebook metadata only."""
+    metadata = notebook.get("metadata")
+    if not isinstance(metadata, dict):
+        return None
+    if isinstance(metadata.get(DATABRICKS_METADATA), dict):
+        return "Databricks notebooks"
+    kernel = metadata.get("kernelspec")
+    name = kernel.get("name") if isinstance(kernel, dict) else None
+    return PLATFORM_KERNELS.get(name) if isinstance(name, str) else None
+
+
 def notebook_is_python(notebook: dict) -> bool:
     """Scala, .NET, SQL and R notebooks are not Python; unknown defaults to Python."""
     metadata = notebook.get("metadata")
@@ -138,6 +161,8 @@ def scan_notebook_source(
     findings = []
     errors = []
     analyzer = SparkAnalyzer(str(path), assume_sessions, plugins=plugins)
+    if platform := notebook_platform(notebook):
+        analyzer.predefine_session("spark", platform)
     python = notebook_is_python(notebook)
     number = 0
     for index, cell in enumerate(cells, 1):
