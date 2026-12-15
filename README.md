@@ -140,7 +140,7 @@ Python code, so only load ones you trust ([plugin docs](docs/plugins.md)).
 - A clean scan means none of the supported patterns were found. It doesn't mean
   the job is safe or fast.
 
-The [test corpus](benchmarks/README.md) is 71 synthetic cases. A
+The [test corpus](benchmarks/README.md) is 73 synthetic cases. A
 [real-world corpus run](docs/benchmarks/real-world-corpus.md) over 12 public Spark
 projects found 25 findings in about 112k lines, 3 of them useful before the TL001
 fixes and 3 of 9 after (12% and 33%). Those labels come from two AI reviews, not
