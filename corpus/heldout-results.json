@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "totals": {
+    "TL001": 52,
+    "TL002": 4,
+    "TL003": 24,
+    "TL004": 0,
+    "TL005": 0
+  },
+  "repos": {
+    "lakehouse-engine": {
+      "exit_code": 1,
+      "crashed": false,
+      "errors": [
+        "samples/cricket_dq_tutorial.py: syntax error: invalid syntax (line 6)"
+      ],
+      "findings": {
+        "TL001": 8,
+        "TL002": 1,
+        "TL003": 19
+      }
+    },
+    "butterfree": {
+      "exit_code": 1,
+      "crashed": false,
+      "errors": [],
+      "findings": {
+        "TL001": 36,
+        "TL003": 5
+      }
+    },
+    "datacompy": {
+      "exit_code": 0,
+      "crashed": false,
+      "errors": [],
+      "findings": {}
+    },
+    "tensorflowonspark": {
+      "exit_code": 0,
+      "crashed": false,
+      "errors": [],
+      "findings": {}
+    },
+    "spark-with-python": {
+      "exit_code": 1,
+      "crashed": false,
+      "errors": [],
+      "findings": {
+        "TL001": 6
+      }
+    },
+    "learning-apache-spark": {
+      "exit_code": 1,
+      "crashed": false,
+      "errors": [
+        "notebooks/ipynb/DataWrangling.ipynb:cell 3: syntax error: invalid syntax (line 1)"
+      ],
+      "findings": {
+        "TL001": 2
+      }
+    },
+    "databricks-nyc-taxi-workshop": {
+      "exit_code": 1,
+      "crashed": false,
+      "errors": [
+        "code/01-Primer/pyspark/05-azure-cosmos-db/01-core-api/5-stream-agg-consumer.py:cell 14: syntax error: unexpected indent (line 131)",
+        "code/03-Data-Science/pyspark/03-Model-Training-PySpark-and-Azure-Machine-Learning.py:cell 28: syntax error: invalid syntax (line 489)"
+      ],
+      "findings": {
+        "TL002": 3
+      }
+    },
+    "spark-streaming-in-python": {
+      "exit_code": 0,
+      "crashed": false,
+      "errors": [],
+      "findings": {}
+    }
+  }
+}

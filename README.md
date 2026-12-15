@@ -145,7 +145,9 @@ The [test corpus](benchmarks/README.md) is 73 synthetic cases. A
 [real-world corpus run](docs/benchmarks/real-world-corpus.md) over 12 public Spark
 projects found 25 findings in about 112k lines, 3 of them useful before the TL001
 fixes and 3 of 9 after (12% and 33%). Those labels come from two AI reviews, not
-a human, and the rules were tuned on the same projects. See
+a human, and the rules were tuned on the same projects. On 8
+[held-out projects](docs/benchmarks/held-out-corpus.md) measured once with frozen
+rules, 20 of 80 findings were useful (25%): TL003 19 of 24, TL001 0 of 52. See
 [analysis boundaries](docs/analysis.md) for the details.
 
 ## More
