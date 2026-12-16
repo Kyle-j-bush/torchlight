@@ -58,6 +58,8 @@ what to check. See the [rule catalog](docs/rules/README.md) for the rest.
 ```text
 $ torchlight map etl.py
 etl.py  2 inputs → 2 outputs · 3 shuffles · 3 runs · inputs read up to 3×
+  Receipt: reads orders 3×, customers 3× · shuffles 5× (3 in the code) · 3 runs
+  Tip: cache `enriched` after L7 (before count() at L8) — saves up to 4 reads (orders 2×, customers 2×) and 2 repeated shuffles.
 
   ●    orders = parquet s3://lake/orders · read 3×   L4
   │ ●  customers = table crm.customers · read 3×     L5
