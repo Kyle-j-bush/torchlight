@@ -39,6 +39,10 @@
   Code Torchlight does not follow shows as `?` instead of a guess. See the
   [pipeline map guide](docs/map.md). `torchlight map ...` is a subcommand, so to
   scan a directory literally named `map`, write `./map`.
+- `torchlight map --format json`: a short, stable summary (`schema_version: 1`) of
+  counts, reads, shuffles, runs, writes and uncached recomputes with line
+  numbers, so coding agents can check their own Spark edits. See
+  [For coding agents](docs/map.md#for-coding-agents).
 - A [real-world corpus benchmark](docs/benchmarks/real-world-corpus.md): 12
   permissively licensed PySpark projects pinned by commit, `make benchmark` to
   fetch and scan them, and a labeling sheet (`corpus/findings.csv`). All 25
