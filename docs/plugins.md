@@ -69,6 +69,8 @@ Import extension types from `torchlight.plugins`, not the implementation modules
 `Value` is frozen: `kind`, human-readable `origin`, optional integer `row_limit`,
 optional `single_partition: Location`, `single_partition_method` (`coalesce` or
 `repartition`), and `loop_origins` (a frozen set of opaque loop-token/name pairs).
+`flow_node` is internal to `torchlight map`; it is excluded from equality and
+detectors should ignore it.
 Use `carries_loop_frame`, not token numbers, for loop decisions. Known kinds include
 `frame`, `grouped`, `writer`, `writer_v2`, `frame_na`, `local_iterator`, `module`,
 `session`, `session_type`, `frame_type`, `builder`, `reader`, `generator`, and

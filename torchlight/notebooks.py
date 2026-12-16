@@ -145,6 +145,7 @@ def scan_notebook_source(
     *,
     assume_sessions: tuple[str, ...] = (),
     plugins: tuple[Plugin, ...] = (),
+    analyzer: SparkAnalyzer | None = None,
 ) -> tuple[list[Finding], list[str]]:
     """Analyze notebook JSON in memory using the same cell boundaries as files."""
     try:
@@ -160,7 +161,8 @@ def scan_notebook_source(
 
     findings = []
     errors = []
-    analyzer = SparkAnalyzer(str(path), assume_sessions, plugins=plugins)
+    if analyzer is None:
+        analyzer = SparkAnalyzer(str(path), assume_sessions, plugins=plugins)
     if platform := notebook_platform(notebook):
         analyzer.predefine_session("spark", platform)
     python = notebook_is_python(notebook)

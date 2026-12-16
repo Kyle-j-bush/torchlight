@@ -51,6 +51,34 @@ pipeline.py:5: TL001: Potential driver-memory risk from .collect()
 The full message says where `events` came from, why driver memory matters, and
 what to check. See the [rule catalog](docs/rules/README.md) for the rest.
 
+## See a job as a picture
+
+`torchlight map` draws what a file asks Spark to do, without running it:
+
+```text
+$ torchlight map etl.py
+etl.py  2 inputs → 2 outputs · 3 shuffles · 3 runs · inputs read up to 3×
+
+  ●    orders = parquet s3://lake/orders · read 3×   L4
+  │ ●  customers = table crm.customers · read 3×     L5
+  ├─┘
+  ⇄    enriched = join customers on customer_id      L6
+  ○    enriched = filter status == paid              L7
+  │    ↻ recomputed by each of 3 runs (not cached)
+  ├─┐
+  │ ▶  count()                                       L8
+  ├─┐
+  │ ⇄  daily = groupBy order_date → agg              L9
+  │ ○  coalesce 1 · ⚠ one partition                  L10
+  │ ■  csv s3://reports/daily (overwrite)            L10
+  ⇄    orderBy desc(amount)                          L11
+  ○    top = limit 100                               L11
+  ▶    toPandas() → driver                           L12
+```
+
+`--format mermaid` and `--format markdown` print the same map as a Mermaid
+diagram that GitHub draws in pull requests. See the [pipeline map guide](docs/map.md).
+
 ## Silencing a finding
 
 Add a reason on the first or last line of the finding:
