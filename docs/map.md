@@ -234,6 +234,45 @@ Any change to an `.ipynb` touches all its Spark steps, including metadata-only
 changes. Deleted files and files with no touched Spark flow are omitted.
 The command exits 0 even when outputs are affected, or 2 on errors.
 
+## Post the map on pull requests
+
+Copy the [pinned workflow](../.github/examples/torchlight-map-comment.yml) into
+`.github/workflows/`. On each pull request it maps the changed `.py` and `.ipynb`
+files and keeps **one** comment up to date with each file's headline and diagram.
+It needs a Torchlight release that includes `torchlight map`; set the pinned
+version in the file to that release.
+
+- **Changed files** come from `git diff` against the pull request's base commit.
+  Deleted files are skipped, and names with spaces are handled.
+- **One comment.** It is found by a hidden `<!-- torchlight-map -->` marker, and
+  only a comment written by `github-actions[bot]` counts. It is edited in place,
+  or created the first time.
+- **No Spark flow in the change.** If a map comment already exists, it is edited
+  to say so, so a stale map is never left behind. If there is none, nothing is
+  posted.
+- **Long output.** Comments are limited to 65,536 characters. The workflow adds
+  whole files until the limit, then says how many were left out and links to the
+  job summary. The job summary (`$GITHUB_STEP_SUMMARY`) always has the full map.
+- **Failures.** The map never fails the build. The job fails only on a real tool
+  error (exit 2, for example a file that cannot be parsed); the comment is still
+  posted first.
+
+Security:
+
+- Torchlight is installed from PyPI at a pinned version, never from the pull
+  request's code, and it only reads files.
+- The workflow uses `pull_request` with `contents: read` and
+  `pull-requests: write`. Do not change it to `pull_request_target` while checking
+  out the pull request's code: that gives untrusted code a write token.
+- On pull requests from forks, and from Dependabot, GitHub makes the
+  `pull_request` token read-only, so a comment cannot be written. The workflow
+  skips the comment step there and the map appears only in the job summary. To
+  comment on forks you need two workflows (one builds the map, a `workflow_run`
+  one posts it). That is more to get right, so this example does not do it.
+
+Other views of a change, such as a map diff or blast radius, are being built
+separately and can be added to this same comment.
+
 ## Limits
 
 The map follows the same values as the linter, so the

@@ -1,0 +1,125 @@
+# Copy to .github/workflows/ in a repository using Torchlight.
+# Posts ONE sticky pull request comment with the pipeline map of each changed
+# .py/.ipynb file. See docs/map.md ("Post the map on pull requests").
+#
+# Requires a Torchlight release that includes `torchlight map`. Replace the
+# version below with the latest release from https://pypi.org/project/torchlight-spark/.
+#
+# Safety: this runs on `pull_request` and only reads code. Do NOT switch it to
+# `pull_request_target` and check out the PR code: that mixes a write token with
+# untrusted code. On pull requests from forks (and Dependabot) GitHub gives
+# `pull_request` a read-only token, so the comment step is skipped and the map
+# goes to the job summary only.
+name: Torchlight map
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  map:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      # Installed from PyPI at a pinned version, never from the PR checkout.
+      - name: Install Torchlight
+        run: python -m pip install torchlight-spark==0.8.0
+      - name: Map changed files
+        id: map
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          out="$RUNNER_TEMP/torchlight-map"
+          mkdir -p "$out"
+          errors=false
+          i=0
+          # NUL-delimited, so names with spaces or newlines are safe.
+          # ACMR leaves out deleted files; renames count under the new name.
+          while IFS= read -r -d '' file; do
+            i=$((i + 1))
+            set +e
+            torchlight map --format markdown "./$file" > "$out/$(printf '%05d' "$i").md"
+            status=$?
+            set -e
+            # The map never fails the build; only real tool errors (2) do.
+            if [ "$status" -ne 0 ]; then errors=true; fi
+          done < <(git diff -z --name-only --diff-filter=ACMR "$BASE_SHA" HEAD -- '*.py' '*.ipynb')
+          # BEGIN assemble
+          python - "$out" "$RUN_URL" <<'PY'
+          import pathlib, sys
+
+          MARKER = "<!-- torchlight-map -->"
+          LIMIT = 60_000  # GitHub rejects comments over 65,536 characters
+          out, run_url = pathlib.Path(sys.argv[1]), sys.argv[2]
+          # Keep only files that have a diagram; others print a "no flow" note.
+          parts = [p.read_text(encoding="utf-8") for p in sorted(out.glob("*.md"))]
+          parts = [p.strip() for p in parts if "```mermaid" in p]
+          head = "### Torchlight map\n\n"
+          if not parts:
+              body = head + "No Spark DataFrame flow in the files changed by this pull request.\n"
+              (out / "flow").write_text("false")
+          else:
+              body = head + "\n\n".join(parts) + "\n"
+              (out / "flow").write_text("true")
+          (out / "summary.md").write_text(body, encoding="utf-8")
+          comment = body
+          if len(MARKER) + len(comment) > LIMIT:
+              note = f"\n\n> Output was too long for a comment. [Full map in the job summary]({run_url}).\n"
+              kept = head
+              for n, part in enumerate(parts):
+                  more = f"\n\n> {len(parts) - n} more file(s) not shown. [Full map in the job summary]({run_url}).\n"
+                  if len(MARKER) + len(kept) + len(part) + len(more) > LIMIT:
+                      break
+                  kept += part + "\n\n"
+              else:
+                  more = ""
+              comment = (kept.rstrip() + (more or note)) + "\n"
+          (out / "comment.md").write_text(MARKER + "\n" + comment, encoding="utf-8")
+          PY
+          # END assemble
+          cat "$out/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "flow=$(cat "$out/flow")" >> "$GITHUB_OUTPUT"
+          echo "errors=$errors" >> "$GITHUB_OUTPUT"
+      - name: Post or update the comment
+        # Fork and Dependabot pull requests get a read-only token: summary only.
+        if: >-
+          ${{ !cancelled() && steps.map.outcome == 'success'
+          && github.event.pull_request.head.repo.full_name == github.repository
+          && github.actor != 'dependabot[bot]' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          FLOW: ${{ steps.map.outputs.flow }}
+        run: |
+          # Only our own bot's comment counts, whatever anyone else pastes.
+          ids=$(gh api --paginate "repos/$REPO/issues/$PR/comments" --jq \
+            '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- torchlight-map -->"))) | .id')
+          id=${ids%%$'\n'*}
+          body="$RUNNER_TEMP/torchlight-map/comment.md"
+          if [ -n "$id" ]; then
+            # Also when no flow is left: replaces the stale map with a note.
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@"$body" > /dev/null
+          elif [ "$FLOW" = "true" ]; then
+            gh api "repos/$REPO/issues/$PR/comments" -F body=@"$body" > /dev/null
+          fi
+      - name: Fail on tool errors
+        if: ${{ !cancelled() && steps.map.outputs.errors == 'true' }}
+        run: |
+          echo "torchlight could not read some files; see the log above." >&2
+          exit 2
