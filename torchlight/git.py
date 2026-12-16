@@ -6,12 +6,14 @@
 import os
 import re
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
 from torchlight.identity import project_path
 
 MINIMUM_GIT = (2, 45)
+HUNK = re.compile(rb"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", re.MULTILINE)
 
 
 class GitError(ValueError):
@@ -34,7 +36,11 @@ def require_supported_git(root: Path = Path(".")) -> None:
         raise GitError(f"{required}; found {output.decode().strip()}")
 
 
-def _git(root: Path, *arguments: str) -> bytes:
+def _git(root: Path, *arguments: str, no_index: bool = False) -> bytes:
+    env = {**os.environ, "GIT_NO_LAZY_FETCH": "1", "GIT_TERMINAL_PROMPT": "0"}
+    if no_index:
+        env["GIT_ATTR_NOSYSTEM"] = "1"
+        env.pop("GIT_DIFF_OPTS", None)
     try:
         result = subprocess.run(
             [
@@ -46,14 +52,17 @@ def _git(root: Path, *arguments: str) -> bytes:
                 *arguments,
             ],
             cwd=root,
-            env={**os.environ, "GIT_NO_LAZY_FETCH": "1", "GIT_TERMINAL_PROMPT": "0"},
+            env=env,
             capture_output=True,
             timeout=60,
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise GitError(str(exc)) from exc
-    if result.returncode:
+    # diff --no-index exits 1 for differences, but also for some read errors.
+    if result.returncode and not (
+        no_index and result.returncode == 1 and not result.stderr
+    ):
         message = result.stderr.decode("utf-8", errors="replace").strip()
         raise GitError(
             message or f"git {arguments[0]} failed (exit {result.returncode})"
@@ -171,6 +180,56 @@ class GitComparison:
             if previous is None
             else _git(self.root, "cat-file", "blob", previous.blob)
         )
+
+    def changed_lines(self, name: str) -> tuple[tuple[int, int], ...] | None:
+        """Inclusive current line ranges, or None when the whole file is new."""
+        previous = self.previous_source(name)
+        if previous is None:
+            return None
+        current = (
+            (self.root / name)
+            .read_bytes()
+            .replace(b"\r\n", b"\n")
+            .replace(b"\r", b"\n")
+        )
+        previous = previous.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+        # Diff snapshots outside the repository so attributes cannot apply clean
+        # filters or change line numbering. The base blob also works for renames.
+        with tempfile.TemporaryDirectory() as directory:
+            scratch = Path(directory)
+            (scratch / "base").write_bytes(previous)
+            (scratch / "current").write_bytes(current)
+            diff = _git(
+                scratch,
+                "--git-dir=missing",
+                "-c",
+                f"core.attributesFile={os.devnull}",
+                "-c",
+                "core.autocrlf=false",
+                "diff",
+                "--no-index",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--no-color",
+                "--text",
+                "--unified=0",
+                "--inter-hunk-context=0",
+                "--",
+                "base",
+                "current",
+                no_index=True,
+            )
+        ranges = []
+        last_line = len(current.splitlines())
+        for match in HUNK.finditer(diff):
+            start, count = int(match[1]), int(match[2] or b"1")
+            if count:
+                ranges.append((start, start + count - 1))
+            elif last_line:
+                # Empty new ranges point just before the next surviving line.
+                anchor = min(start + 1, last_line)
+                ranges.append((anchor, anchor))
+        return tuple(ranges)
 
     def name(self, path: Path) -> str:
         try:

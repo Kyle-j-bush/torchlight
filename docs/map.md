@@ -184,6 +184,29 @@ If any went up, or `unknown` did, say why in your summary or undo the change.
 Use each entry's `line` to find the step.
 ```
 
+## PR blast radius
+
+```sh
+torchlight map --blast-radius origin/main jobs/
+torchlight map --blast-radius origin/main --format markdown jobs/
+```
+
+See which Spark steps a change touches and which outputs and runs use them.
+Markdown lists the affected outputs and highlights touched steps and their
+downstream paths in a Mermaid diagram, ready to paste into a PR comment.
+
+Like [`--changed-from`](git-comparison.md), this needs Git 2.45+ and compares
+the working tree (including staged and non-ignored untracked files) to the
+merge base of `REF` and `HEAD`. It does not fetch or change the checkout.
+Configured excludes still apply.
+
+Python steps are touched when their source lines overlap a changed line.
+A deletion with no replacement marks the next surviving line, or the last line
+if the deletion was at the end of the file.
+Any change to an `.ipynb` touches all its Spark steps, including metadata-only
+changes. Deleted files and files with no touched Spark flow are omitted.
+The command exits 0 even when outputs are affected, or 2 on errors.
+
 ## Limits
 
 The map follows the same values as the linter, so the

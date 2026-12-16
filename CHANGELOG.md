@@ -43,6 +43,8 @@
   counts, reads, shuffles, runs, writes and uncached recomputes with line
   numbers, so coding agents can check their own Spark edits. See
   [For coding agents](docs/map.md#for-coding-agents).
+- `torchlight map --blast-radius REF PATHS` shows which Spark outputs and runs a
+  Git change affects, with a highlighted Mermaid diagram in Markdown.
 - A [real-world corpus benchmark](docs/benchmarks/real-world-corpus.md): 12
   permissively licensed PySpark projects pinned by commit, `make benchmark` to
   fetch and scan them, and a labeling sheet (`corpus/findings.csv`). All 25
