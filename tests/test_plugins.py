@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import json
-import shutil
 import subprocess
 import tempfile
 import unittest
@@ -11,7 +10,14 @@ from pathlib import Path
 
 from torchlight import Config, ConfigError, Rule, Scanner
 from torchlight.baseline import BaselineError, read_baseline, write_baseline
+from torchlight.git import GitError, require_supported_git
 from torchlight.plugins import API_VERSION, CallFacts, Diagnostic, Plugin, Value
+
+try:
+    require_supported_git()
+    GIT_UNAVAILABLE = None
+except GitError as exc:  # documented Git 2.45+ floor, or Git missing
+    GIT_UNAVAILABLE = f"comparison test skipped: {exc}"
 
 SOURCE = "from pyspark.sql import SparkSession\ndf = SparkSession.builder.getOrCreate().table('events')\ndf.count()\n"
 RULE = Rule(
@@ -219,7 +225,7 @@ class PluginTests(unittest.TestCase):
                 plain.render(output_format), extended.render(output_format)
             )
 
-    @unittest.skipUnless(shutil.which("git"), "Git is required for comparison tests")
+    @unittest.skipIf(GIT_UNAVAILABLE, GIT_UNAVAILABLE)
     def test_git_comparison_uses_same_plugins_on_both_snapshots(self):
         for args in (
             ("init", "--template=", "-b", "main"),

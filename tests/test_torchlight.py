@@ -250,6 +250,183 @@ class NotebookTests(TemporaryFiles):
                 self.assertTrue(errors[0].startswith(f"{path}:"))
                 self.assertIn(message, errors[0])
 
+    def test_non_python_notebooks_are_skipped_except_pyspark_cells(self):
+        # Real-world corpus: Synapse Scala/.NET/SQL notebooks produced 383 errors.
+        cells = [
+            {"cell_type": "code", "source": "val df = spark.read.parquet(path)"},
+            {"cell_type": "code", "source": "%%pyspark\n" + SETUP + "df.collect()"},
+            {"cell_type": "code", "source": "// a C# or Scala comment\nvar x = 1;"},
+        ]
+        for metadata in (
+            {"language_info": {"name": "scala"}},
+            {"kernelspec": {"name": "dotnet", "language": "C#"}},
+            {"kernelspec": {"name": "SQL", "language": "sql"}},
+            # Synapse keeps a Python kernelspec on notebooks with Scala cells.
+            {
+                "kernelspec": {"name": "synapse_pyspark", "language": "Python"},
+                "language_info": {"name": "scala"},
+            },
+        ):
+            with self.subTest(metadata=metadata):
+                path = self.write(
+                    "example.ipynb", json.dumps({"metadata": metadata, "cells": cells})
+                )
+                findings, errors = scan_notebook(path)
+                self.assertEqual(errors, [])
+                self.assertEqual(signatures(findings), [("TL001", 5, 2)])
+
+    def test_python_notebook_metadata_still_scans_every_cell(self):
+        for metadata in (
+            {},
+            {"language_info": {"name": "python"}},
+            {"kernelspec": {"language": "Python"}},
+            {"language_info": {"name": "pyspark"}},  # sparkmagic PySpark kernel
+            {"language_info": None, "kernelspec": "bad"},
+        ):
+            with self.subTest(metadata=metadata):
+                path = self.write(
+                    "example.ipynb",
+                    json.dumps(
+                        {
+                            "metadata": metadata,
+                            "cells": [
+                                {"cell_type": "code", "source": SETUP},
+                                {"cell_type": "code", "source": "df.collect()\n?"},
+                            ],
+                        }
+                    ),
+                )
+                _, errors = scan_notebook(path)
+                self.assertEqual(len(errors), 1)  # cell 2 was parsed as Python
+
+    def test_platform_notebooks_predefine_spark(self):
+        cells = [
+            {"cell_type": "code", "source": "df = spark.read.parquet(path)"},
+            {"cell_type": "code", "source": "%run ./setup"},  # opaque cell
+            {"cell_type": "code", "source": "spark.table('events').collect()"},
+        ]
+        platforms = {
+            "Databricks notebooks": {"application/vnd.databricks.v1+notebook": {}},
+            "Synapse/Fabric notebooks": {"kernelspec": {"name": "synapse_pyspark"}},
+            "AWS Glue interactive sessions": {"kernelspec": {"name": "glue_pyspark"}},
+            "the sparkmagic PySpark kernel": {"kernelspec": {"name": "pysparkkernel"}},
+        }
+        for platform, metadata in platforms.items():
+            with self.subTest(platform=platform):
+                path = self.write(
+                    "example.ipynb", json.dumps({"metadata": metadata, "cells": cells})
+                )
+                findings, errors = scan_notebook(path)
+                self.assertEqual(errors, [])
+                # The platform session survives the opaque %run cell; `df` doesn't.
+                self.assertEqual(signatures(findings), [("TL001", 1, 3)])
+                self.assertIn(f"predefined by {platform}", findings[0].evidence[0])
+
+    def test_other_notebooks_do_not_predefine_spark(self):
+        cells = [{"cell_type": "code", "source": "spark.table('events').collect()"}]
+        for metadata in (
+            {},
+            {"kernelspec": {"name": "python3"}},
+            {"application/vnd.databricks.v1+notebook": "not a mapping"},
+            {"synapse_widget": {}},  # a Synapse widget alone proves nothing
+        ):
+            with self.subTest(metadata=metadata):
+                path = self.write(
+                    "example.ipynb", json.dumps({"metadata": metadata, "cells": cells})
+                )
+                self.assertEqual(scan_notebook(path), ([], []))
+
+    def test_platform_spark_can_be_rebound(self):
+        cells = [
+            {"cell_type": "code", "source": "spark = make_something_else()"},
+            {"cell_type": "code", "source": "spark.table('events').collect()"},
+        ]
+        path = self.write(
+            "example.ipynb",
+            json.dumps(
+                {
+                    "metadata": {"kernelspec": {"name": "synapse_pyspark"}},
+                    "cells": cells,
+                }
+            ),
+        )
+        self.assertEqual(scan_notebook(path), ([], []))
+
+    def test_databricks_source_predefines_spark(self):
+        path = self.write(
+            "job.py",
+            "# Databricks notebook source\n"
+            "spark.table('events').collect()\n"
+            "# COMMAND ----------\n"
+            "# MAGIC %sql SELECT 1\n"
+            "# COMMAND ----------\n"
+            "spark.table('events').toPandas()\n",
+        )
+        findings, errors = scan_file(path)
+        self.assertEqual(errors, [])
+        self.assertEqual(
+            [(f.rule_id, f.location.line) for f in findings],
+            [("TL001", 2), ("TL001", 6)],
+        )
+        # Without the header it is an ordinary script: `spark` is unknown.
+        plain = self.write("plain.py", "spark.table('events').collect()\n")
+        self.assertEqual(scan_file(plain), ([], []))
+
+    def test_synapse_pyspark_cell_magic_is_python(self):
+        # Previously skipped as an unknown cell magic: a hidden false negative.
+        path = self.notebook(
+            [{"cell_type": "code", "source": "%%pyspark\n" + SETUP + "df.collect()"}]
+        )
+        findings, errors = scan_notebook(path)
+        self.assertEqual(errors, [])
+        self.assertEqual(signatures(findings), [("TL001", 5, 1)])
+
+    def test_ipython_shell_assignment_and_continued_shell_lines(self):
+        # Real-world corpus: `x = !gcloud ...` and `!./start.sh \` notebook cells.
+        source = (
+            SETUP
+            + "if not configured:\n"
+            + "    project = !gcloud config list --format 'value(core.project)'\n"
+            + "!./bin/start.sh \\\n"
+            + "    --properties=a=b \\\n"
+            + "    -- --template=X\n"
+            + "df.collect()\n"
+        )
+        findings, errors = scan_notebook(
+            self.notebook([{"cell_type": "code", "source": source}])
+        )
+        self.assertEqual(errors, [])
+        self.assertEqual(signatures(findings), [("TL001", 9, 1)])
+        self.assertEqual(
+            prepare_cell("x = !ls\n  y = !ls -l\n"), "x = None\n  y = None\n"
+        )
+        self.assertEqual(prepare_cell("a != b\n"), "a != b\n")
+
+    def test_leading_cell_indent_is_stripped_like_ipython(self):
+        # Real-world corpus: a cell whose first line starts with a space.
+        source = " " + SETUP.replace("\n", "\n ") + "df.collect()"
+        findings, errors = scan_notebook(
+            self.notebook([{"cell_type": "code", "source": source}])
+        )
+        self.assertEqual(errors, [])
+        self.assertEqual(signatures(findings), [("TL001", 4, 1)])
+        self.assertEqual(findings[0].location.column, 2)  # as written in the cell
+
+    def test_magic_assignments_and_automagic_installs_are_opaque(self):
+        for line in ("pip install pydeequ==1.2.0", "conda install x", "t = %time f()"):
+            with self.subTest(line=line):
+                path = self.notebook(
+                    [{"cell_type": "code", "source": f"{line}\n{SETUP}df.collect()"}]
+                )
+                self.assertEqual(scan_notebook(path), ([], []))
+
+    def test_genuinely_invalid_python_cells_are_still_errors(self):
+        for source in ("bucket = <s3://BUCKET-NAME>", "df.write.format(“delta”)"):
+            with self.subTest(source=source):
+                path = self.notebook([{"cell_type": "code", "source": source}])
+                _, errors = scan_notebook(path)
+                self.assertEqual(len(errors), 1)
+
     def test_empty_notebook_with_bom(self):
         self.assertEqual(scan_notebook(self.write("empty.ipynb", "\ufeff{}")), ([], []))
 

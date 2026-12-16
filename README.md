@@ -75,9 +75,10 @@ exclude = ["generated/**", "vendor/**"]
 # assume-spark-session = ["spark"]
 ```
 
-On Databricks, or anywhere a session is provided for you, pass
-`--assume-spark-session spark`. Exported Databricks `.py` notebooks are detected
-automatically. See the [configuration reference](docs/configuration.md) and
+Databricks, Synapse/Fabric, AWS Glue and sparkmagic notebooks, and exported
+Databricks `.py` notebooks, are detected from their metadata, and their predefined
+`spark` is known automatically. Anywhere else a session is provided for you, pass
+`--assume-spark-session spark`. See the [configuration reference](docs/configuration.md) and
 [Databricks notes](docs/databricks.md).
 
 ## CI and pre-commit
@@ -140,9 +141,14 @@ Python code, so only load ones you trust ([plugin docs](docs/plugins.md)).
 - A clean scan means none of the supported patterns were found. It doesn't mean
   the job is safe or fast.
 
-The [test corpus](benchmarks/README.md) is 68 synthetic cases. There are no
-accuracy numbers from real-world code yet. See [analysis boundaries](docs/analysis.md)
-for the details.
+The [test corpus](benchmarks/README.md) is 73 synthetic cases. A
+[real-world corpus run](docs/benchmarks/real-world-corpus.md) over 12 public Spark
+projects found 25 findings in about 112k lines, 3 of them useful before the TL001
+fixes and 3 of 9 after (12% and 33%). Those labels come from two AI reviews, not
+a human, and the rules were tuned on the same projects. On 8
+[held-out projects](docs/benchmarks/held-out-corpus.md) measured once with frozen
+rules, 20 of 80 findings were useful (25%): TL003 19 of 24, TL001 0 of 52. See
+[analysis boundaries](docs/analysis.md) for the details.
 
 ## More
 
