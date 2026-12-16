@@ -72,18 +72,24 @@ def scan_python_source(
     *,
     assume_sessions: tuple[str, ...] = (),
     plugins: tuple[Plugin, ...] = (),
+    analyzer: SparkAnalyzer | None = None,
 ) -> tuple[list[Finding], list[str]]:
     """Analyze in-memory Python without importing or executing it."""
     if source.split("\n", 1)[0].rstrip() == HEADER:
         return scan_databricks_source(
-            path, source, assume_sessions=assume_sessions, plugins=plugins
+            path,
+            source,
+            assume_sessions=assume_sessions,
+            plugins=plugins,
+            analyzer=analyzer,
         )
     try:
         tree = parse_source(source, str(path))
     except (SyntaxError, ValueError) as exc:
         return [], [f"{path}: {format_syntax_error(exc)}"]
 
-    analyzer = SparkAnalyzer(str(path), assume_sessions, plugins=plugins)
+    if analyzer is None:
+        analyzer = SparkAnalyzer(str(path), assume_sessions, plugins=plugins)
     return apply_suppressions(
         source, analyzer.analyze(tree, source), str(path), rules=analyzer.rules
     )

@@ -13,6 +13,7 @@ the files it scans. Its core has no third-party runtime dependencies.
 - [Git comparison](git-comparison.md): review findings introduced since a PR's merge base.
 - [Report identity and SARIF](reporting.md): stable fingerprints and Code Scanning.
 - [Rule catalog](rules/README.md): examples, required evidence, and review guidance.
+- [Pipeline map](map.md): `torchlight map` draws a file's reads, shuffles, runs and writes.
 - [Python API](python-api.md): immutable policy/reports and the shared scanner.
 - [Trusted detector plugins](plugins.md): explicit in-process registration, API version 1.
 - [Databricks source notebooks](databricks.md): cells, magic boundaries, and physical source mapping.

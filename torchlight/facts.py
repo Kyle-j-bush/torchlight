@@ -3,7 +3,7 @@
 
 """Immutable Spark facts, exported through version 1 of torchlight.plugins."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from torchlight.diagnostics import Location
 
@@ -17,6 +17,9 @@ class Value:
     # Identity on entry to a possibly repeated loop. Fresh reads drop it.
     loop_origins: frozenset[tuple[int, str]] = frozenset()
     single_partition_method: str = "coalesce"
+    # Internal to `torchlight map`: which recorded step produced this value.
+    # Not compared, so it never changes how values merge or what detectors see.
+    flow_node: int | None = field(default=None, compare=False, repr=False)
 
 
 @dataclass(frozen=True)

@@ -808,12 +808,11 @@ class SparkAnalyzer(ast.NodeVisitor):
             loop_origins=left.loop_origins & right.loop_origins,
         )
 
-    @classmethod
-    def _merge(cls, *states: dict[str, Value]) -> dict[str, Value]:
+    def _merge(self, *states: dict[str, Value]) -> dict[str, Value]:
         result = states[0].copy()
         for state in states[1:]:
             for name in list(result):
-                value = cls._merge_value(result[name], state.get(name))
+                value = self._merge_value(result[name], state.get(name))
                 if value is None:
                     del result[name]
                 else:

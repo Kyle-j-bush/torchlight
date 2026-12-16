@@ -27,6 +27,13 @@
 
 ### Added
 
+- `torchlight map`: draws what a PySpark file asks Spark to do, without running
+  it. A headline counts inputs, outputs, shuffles, runs, and how many times inputs
+  are read (following `cache()` in source order). Output is a terminal lane
+  graph, a Mermaid flowchart, or Markdown for pull requests and job summaries.
+  Code Torchlight does not follow shows as `?` instead of a guess. See the
+  [pipeline map guide](docs/map.md). `torchlight map ...` is a subcommand, so to
+  scan a directory literally named `map`, write `./map`.
 - A [real-world corpus benchmark](docs/benchmarks/real-world-corpus.md): 12
   permissively licensed PySpark projects pinned by commit, `make benchmark` to
   fetch and scan them, and a labeling sheet (`corpus/findings.csv`). All 25

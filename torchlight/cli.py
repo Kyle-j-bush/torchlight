@@ -33,7 +33,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="torchlight",
         description="Review Spark safety risks in Python files and Jupyter notebooks without execution.",
-        epilog="Exit codes: 0 = no findings, 1 = findings, 2 = scan errors only.",
+        epilog=(
+            "Exit codes: 0 = no findings, 1 = findings, 2 = scan errors only. "
+            "Run `torchlight map PATH` to draw a file's Spark flow instead."
+        ),
     )
     parser.add_argument(
         "paths",
@@ -141,6 +144,12 @@ def exclude_pattern(value: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if argv is None:
+        argv = sys.argv[1:]
+    if argv and argv[0] == "map":
+        from torchlight.maps import main as map_main
+
+        return map_main(argv[1:])
     args = build_parser().parse_args(argv)
 
     try:

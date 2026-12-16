@@ -24,6 +24,7 @@ def scan_databricks_source(
     *,
     assume_sessions: tuple[str, ...] = (),
     plugins: tuple[Plugin, ...] = (),
+    analyzer: SparkAnalyzer | None = None,
 ) -> tuple[list[Finding], list[str]]:
     lines = source.splitlines(keepends=True)
     comments = {}
@@ -43,7 +44,8 @@ def scan_databricks_source(
 
     separators = [line for line, comment in comments.items() if comment == SEPARATOR]
     starts, ends = [0, *separators], [*(line - 1 for line in separators), len(lines)]
-    analyzer = SparkAnalyzer(str(path), assume_sessions, plugins=plugins)
+    if analyzer is None:
+        analyzer = SparkAnalyzer(str(path), assume_sessions, plugins=plugins)
     analyzer.predefine_session("spark", "Databricks notebooks")
     findings, errors = [], []
     for cell, (start, end) in enumerate(zip(starts, ends, strict=True), 1):
