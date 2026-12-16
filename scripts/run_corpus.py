@@ -4,8 +4,9 @@
 """Scan the fetched real-world corpus and build the labeling sheet.
 
     python -m scripts.run_corpus
+    python -m scripts.run_corpus --manifest corpus/heldout.yaml
 
-For every repo in corpus/manifest.yaml this runs Torchlight (all rules, no
+For every repo in the manifest (default corpus/manifest.yaml) this runs Torchlight (all rules, no
 project config) in a subprocess and records exit status, wall time, scan errors
 and crashes. Raw JSON/SARIF go to corpus/out/ (gitignored, they contain
 third-party snippets). It then rewrites:
@@ -15,8 +16,12 @@ third-party snippets). It then rewrites:
   disappear are kept with status=removed so rule changes can be reviewed.
 - corpus/results.json  committed per-repo, per-rule counts and scan errors.
 - corpus/out/findings-with-context.csv  the same rows plus a 5-line snippet.
+
+Any other manifest writes corpus/<stem>-findings.csv, corpus/<stem>-results.json
+and corpus/out/<stem>/ instead, so the held-out set never mixes with the dev set.
 """
 
+import argparse
 import csv
 import hashlib
 import json
@@ -27,7 +32,7 @@ from collections import Counter
 from pathlib import Path
 
 from scripts.corpus_triage import LEAST_SURE, TRIAGE
-from scripts.fetch_corpus import CHECKOUTS, REPO, code_lines, load_manifest
+from scripts.fetch_corpus import CHECKOUTS, MANIFEST, REPO, code_lines, load_manifest
 from torchlight.diagnostics import RULES
 
 OUT = REPO / "corpus" / "out"
@@ -93,7 +98,9 @@ def code_cell_lines(path: Path, cell: int) -> list[str]:
 
 
 def context(path: Path, cell: int | None, line: int) -> str:
-    lines = code_cell_lines(path, cell) if cell else code_lines(path)
+    # Databricks .py exports report physical file lines even with a cell number.
+    notebook = cell and path.suffix == ".ipynb"
+    lines = code_cell_lines(path, cell) if notebook else code_lines(path)
     low, high = max(line - 3, 0), min(line + 2, len(lines))
     return "\n".join(
         f"{'>' if n == line else ' '}{n:>5} | {lines[n - 1]}"
@@ -109,7 +116,7 @@ def finding_rows(repo: dict, report: dict) -> list[dict]:
         cell, line = finding.get("cell"), finding["line"]
         key = f"{repo['name']}|{finding['path']}|{cell}|{line}|{finding['column']}"
         key += f"|{finding['rule_id']}"
-        if cell is None:
+        if cell is None or path.suffix != ".ipynb":
             permalink = f"{base}/{finding['path']}#L{line}"
         else:
             raw = notebook_json_line(path, cell, line)
@@ -134,10 +141,10 @@ def finding_rows(repo: dict, report: dict) -> list[dict]:
     return rows
 
 
-def read_sheet() -> dict[str, dict]:
-    if not SHEET.exists():
+def read_sheet(sheet: Path = SHEET) -> dict[str, dict]:
+    if not sheet.exists():
         return {}
-    with SHEET.open(newline="", encoding="utf-8") as stream:
+    with sheet.open(newline="", encoding="utf-8") as stream:
         return {row["id"]: row for row in csv.DictReader(stream)}
 
 
@@ -150,9 +157,18 @@ def write_csv(path: Path, rows: list[dict], columns: list[str]) -> None:
         writer.writerows(rows)
 
 
-def main() -> int:
-    OUT.mkdir(parents=True, exist_ok=True)
-    repos = load_manifest()
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--manifest", type=Path, default=MANIFEST)
+    args = parser.parse_args(argv)
+    sheet, results_path, out = SHEET, RESULTS, OUT
+    if args.manifest.resolve() != MANIFEST.resolve():
+        stem = args.manifest.stem
+        sheet = SHEET.with_name(f"{stem}-findings.csv")
+        results_path = RESULTS.with_name(f"{stem}-results.json")
+        out = OUT / stem
+    out.mkdir(parents=True, exist_ok=True)
+    repos = load_manifest(args.manifest)
     results, rows = {}, []
     for repo in repos:
         name = repo["name"]
@@ -160,9 +176,9 @@ def main() -> int:
             raise SystemExit(f"{name}: not fetched; run python -m scripts.fetch_corpus")
         result, seconds = scan(name, "json")
         sarif, _ = scan(name, "sarif")
-        (OUT / f"{name}.json").write_text(result.stdout, encoding="utf-8")
-        (OUT / f"{name}.sarif").write_text(sarif.stdout, encoding="utf-8")
-        (OUT / f"{name}.stderr").write_text(result.stderr, encoding="utf-8")
+        (out / f"{name}.json").write_text(result.stdout, encoding="utf-8")
+        (out / f"{name}.sarif").write_text(sarif.stdout, encoding="utf-8")
+        (out / f"{name}.stderr").write_text(result.stderr, encoding="utf-8")
         crashed = result.returncode not in (0, 1, 2) or "Traceback" in result.stderr
         report = (
             {"findings": [], "errors": []} if crashed else json.loads(result.stdout)
@@ -183,7 +199,7 @@ def main() -> int:
             flush=True,
         )
 
-    previous = read_sheet()
+    previous = read_sheet(sheet)
     current = {row["id"] for row in rows}
     removed = [
         {**row, "status": "removed"}
@@ -213,11 +229,11 @@ def main() -> int:
             int(r["line"]),
         ),
     )
-    write_csv(SHEET, everything, COLUMNS)
-    write_csv(OUT / "findings-with-context.csv", everything, [*COLUMNS, "snippet"])
+    write_csv(sheet, everything, COLUMNS)
+    write_csv(out / "findings-with-context.csv", everything, [*COLUMNS, "snippet"])
 
     totals = Counter(row["rule"] for row in rows)
-    RESULTS.write_text(
+    results_path.write_text(
         json.dumps(
             {
                 "schema_version": 1,
@@ -232,7 +248,7 @@ def main() -> int:
         + "\n",
         encoding="utf-8",
     )
-    (OUT / "timings.json").write_text(
+    (out / "timings.json").write_text(
         json.dumps({n: d["seconds"] for n, d in results.items()}, indent=2) + "\n"
     )
     print("totals:", {rule: totals.get(rule, 0) for rule in RULE_IDS})

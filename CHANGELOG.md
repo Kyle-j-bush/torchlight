@@ -18,7 +18,7 @@
     indentation no longer cause syntax errors; `x = %magic` and automagic
     `pip install` are opaque like other line magics.
 - TL001 false positives found by the real-world corpus (22 TL001 findings to 6,
-  no suggested-useful finding removed):
+  none of the removed ones labeled useful):
   - `spark.sql()` with literal `SHOW`, `DESCRIBE`/`DESC`, `EXPLAIN`, or `VACUUM`
     (not `DRY RUN`) is catalog metadata, not a tracked DataFrame.
   - Literal SQL ending in `LIMIT n`, or a global `SELECT COUNT(...)` without
@@ -29,9 +29,24 @@
 
 - A [real-world corpus benchmark](docs/benchmarks/real-world-corpus.md): 12
   permissively licensed PySpark projects pinned by commit, `make benchmark` to
-  fetch and scan them, and a labeling sheet (`corpus/findings.csv`) with
-  agent-suggested, unreviewed labels for the maintainer to confirm.
-- Three `corpus-` synthetic regression cases (71 total) for those patterns.
+  fetch and scan them, and a labeling sheet (`corpus/findings.csv`). All 25
+  findings are labeled by two AI reviews at the maintainer's request (not human
+  reviewed): precision 12% on v0.8.0 and 33% after the TL001 fixes.
+- Three `corpus-` synthetic regression cases for those patterns.
+- A [held-out corpus](docs/benchmarks/held-out-corpus.md): 8 more projects
+  (`corpus/heldout.yaml`), never used for tuning, measured once with frozen rules.
+  Two blind AI reviews (κ = 0.71) put precision at 25% overall: TL003 79%,
+  TL002 1 of 4, TL001 0 of 52. `run_corpus --manifest` keeps its outputs separate.
+- `Optional[DataFrame]`, `Union[DataFrame, None]`, and `DataFrame | None`
+  parameter annotations are recognized like `DataFrame`, and calls to same-file
+  functions annotated `-> DataFrame` return a tracked DataFrame (bounded only
+  when every `return` is). Two new synthetic cases (73 total). No change on the
+  real-world corpus.
+- Notebooks from platforms that create `spark` for you (Databricks, Synapse/Fabric,
+  AWS Glue interactive sessions, sparkmagic PySpark), detected from notebook
+  metadata, and Databricks `.py` exports treat `spark` as a SparkSession without
+  `--assume-spark-session`. It survives opaque cells such as `%run` and `%pip`.
+  10 new findings on the real-world corpus, 1 useful (precision 33% to 21%).
 
 ## 0.8.0 — 2026-10-19
 

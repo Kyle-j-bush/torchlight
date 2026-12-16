@@ -20,6 +20,8 @@ PATTERNS = {
     "conversion-helper": "TL001 toPandas() in a conversion or plotting helper",
     "single-file-export": "TL002 coalesce(1) single-file CSV export",
     "loop-over-schema": "TL003 withColumn in a loop over schema fields",
+    "notebook-plot-topandas": "TL001 toPandas() of a notebook DataFrame to plot it",
+    "grouped-low-cardinality": "TL001 collecting groupBy(<few categories>).count()",
 }
 
 TRIAGE = {
@@ -53,6 +55,17 @@ TRIAGE = {
     "3e21e08d8e": ("single-file-export", "useful", "medium", "canonical coalesce(1) CSV export; intentional in a book, but exactly what TL002 targets"),
     "dcc835238e": ("loop-over-schema", "useful", "medium", "nested loop re-assigns withColumn per array depth; usually few iterations"),
     "8681b75582": ("loop-over-schema", "useful", "high", "withColumn per struct/array field of an Elasticsearch schema; wide indexes grow the plan, one select() would do"),
+    # Added by the platform `spark` change: DataFrames read through a notebook's predefined session.
+    "3f3c045731": ("loop-over-schema", "useful", "high", "casts every column of a ~96-column CSV with withColumn in a loop; one select() would do"),
+    "6c59490ccd": ("notebook-plot-topandas", "useful", "medium", "toPandas of a whole 9-column feature table just to plot; sample or aggregate first"),
+    "c912021794": ("notebook-plot-topandas", "noise", "high", "toPandas of the ~1.2k-row California tobacco panel for plotting"),
+    "9030453a44": ("notebook-plot-topandas", "noise", "high", "same ~1.2k-row panel, converted again for a second plot"),
+    "f8d9e2c0aa": ("collect-distinct-keys", "noise", "medium", "distinct product descriptions for a word cloud; sized by catalog, not rows"),
+    "100c2c224a": ("grouped-low-cardinality", "noise", "high", "groupBy(race).count(): one row per race category"),
+    "d14220e24f": ("grouped-low-cardinality", "noise", "high", "groupBy(market segment).count(): five TPC-H segments; demo of shuffle partitions"),
+    "ff0e85ded3": ("grouped-low-cardinality", "noise", "high", "same five-segment count with a different shuffle setting"),
+    "47472b11d9": ("small-config-file", "noise", "high", "reads a data-quality rules table filtered to one dataset"),
+    "3f27c45bf5": ("small-config-file", "noise", "high", "same rules-table helper in the pipeline notebook"),
 }  # fmt: skip
 
 # Look at these first: the suggestion could reasonably go either way.

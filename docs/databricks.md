@@ -31,9 +31,12 @@ pretend that the decoded Python column is the physical column after `# MAGIC `.
   `# DBTITLE` remains an ordinary comment.
 - Normal Python cells and supported Python cell magics share existing analysis:
   definitions, aliases, iterator/partition provenance, and row bounds flow across
-  cells in document order. Session assumptions remain explicitly opt-in.
+  cells in document order. Databricks always provides a SparkSession named
+  `spark`, so these files start with `spark` known as one. It survives opaque
+  cells (the platform recreates it), but a cell that rebinds `spark` replaces it.
 - Opaque language/magic cells (`%sql`, `%scala`, `%r`, `%run`, `%pip`, `%sh`, `%md`,
-  and unknown magics) are skipped and invalidate prior knowledge. This deliberately
+  and unknown magics) are skipped and invalidate prior knowledge, except the
+  platform `spark`. This deliberately
   includes Markdown rather than assuming opaque cell contents cannot affect the
   environment. No SQL, shell commands, dependencies, or imported notebooks execute.
 - Parse errors invalidate state; scanning continues at reliable later boundaries.

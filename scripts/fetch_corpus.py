@@ -9,6 +9,10 @@ symlinks as plain files, and skips Git LFS smudging.
 
     python -m scripts.fetch_corpus            # fetch / verify every repo
     python -m scripts.fetch_corpus --stats    # print file and PySpark line counts
+    python -m scripts.fetch_corpus --manifest corpus/heldout.yaml --stats
+
+Every corpus/*.yaml manifest checks out into the same corpus/repos/, so repo
+names and URLs must be unique across all of them; duplicates fail before fetching.
 """
 
 import argparse
@@ -68,6 +72,18 @@ def load_manifest(path: Path = MANIFEST) -> list[dict]:
         if missing or not re.fullmatch(r"[0-9a-f]{40}", repo["sha"]):
             raise ValueError(f"{repo.get('name')}: missing {missing} or bad sha")
     return repos
+
+
+def check_disjoint(path: Path) -> None:
+    """All corpus/*.yaml manifests share corpus/repos/: names and URLs must be unique."""
+    seen: dict[str, Path] = {}
+    for manifest in sorted({path.resolve(), *MANIFEST.parent.glob("*.yaml")}):
+        for repo in load_manifest(manifest):
+            url = repo["url"].lower().removesuffix(".git").rstrip("/")
+            for key in (repo["name"], url):
+                if key in seen:
+                    raise SystemExit(f"{key!r} is in both {seen[key]} and {manifest}")
+                seen[key] = manifest
 
 
 def git(*args: str, cwd: Path) -> str:
@@ -153,6 +169,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--stats", action="store_true", help="print size counts")
     parser.add_argument("names", nargs="*", help="only these repo names")
     args = parser.parse_args(argv)
+    check_disjoint(args.manifest)
     repos = [
         r
         for r in load_manifest(args.manifest)

@@ -1,12 +1,15 @@
 # Real-world PySpark corpus: first run
 
-**2026-12-14. Status: UNREVIEWED.** Every label below is a *suggestion* by one
-AI agent (the same agent that then changed the rules). No human has confirmed
-any of them yet. Precision figures are "suggested precision", not measured
-precision, and they will change once the maintainer fills in the `label` column
-of [`corpus/findings.csv`](../../corpus/findings.csv). The rules were tuned on this
-same corpus, so post-fix numbers are optimistic: there is no held-out set yet
-(see the [validation protocol](../../benchmarks/real-world-protocol.md)).
+**2026-12-14. Status: AGENT-LABELED, NOT HUMAN-REVIEWED.** The `label` column of
+[`corpus/findings.csv`](../../corpus/findings.csv) was filled by AI agents at the
+maintainer's request, not by a person reading each finding. Two models reviewed
+every row: Claude (which also wrote the rule changes) and GPT-6.3 Astra (a
+[second review](https://github.com/Kyle-j-bush/torchlight/pull/27#issuecomment-7720635658)
+that saw the first one's suggestions, so it is not independent). Where they
+disagreed, the [labeling policy](#labeling-policy) below decided. The rules were
+tuned on this same corpus, so post-fix numbers are optimistic. For a number
+not tuned on the same code, see the [held-out corpus](held-out-corpus.md)
+(25% overall; TL003 79%, TL001 0%).
 
 ## Corpus
 
@@ -53,8 +56,9 @@ make benchmark   # = python -m scripts.fetch_corpus && python -m scripts.run_cor
   `sys.path`. Corpus code is never imported or executed. It records the exit code,
   wall time, scan errors and crashes. Raw JSON, SARIF and stderr go to
   `corpus/out/` (gitignored, because they contain third-party snippets).
-- No `--assume-spark-session`. The platform-provided `spark` global in notebooks
-  is therefore unknown (see [known gaps](#known-gaps-likely-false-negatives)).
+- No `--assume-spark-session`. Until the [platform `spark`
+  change](#follow-up-platform-spark-in-notebooks), the `spark` that Databricks and
+  Synapse notebooks provide was unknown.
 - Outputs: [`corpus/findings.csv`](../../corpus/findings.csv) (committed labeling
   sheet, no source text, with a permalink per finding),
   [`corpus/results.json`](../../corpus/results.json) (per-repo, per-rule counts and
@@ -71,8 +75,10 @@ make benchmark   # = python -m scripts.fetch_corpus && python -m scripts.run_cor
 | `wrong` | The premise is false: the result is provably small, or not data. |
 
 Each row has the agent's `pattern`, `suggested_label`, `confidence`
-(high/medium/low) and `suggested_reason`. The `label` and `note` columns are
-blank for the maintainer. `run_corpus` keeps them across re-runs (keyed by `id`).
+(high/medium/low) and `suggested_reason` from the first pass. `label` and `note`
+hold the final labels (see the status note at the top); each `note` starts with
+`agent (Claude+Astra), delegated by maintainer:` so they can't be mistaken for a
+human review. `run_corpus` keeps them across re-runs (keyed by `id`).
 Findings that a later tool version stops reporting stay in the sheet with
 `status=removed`, so rule changes can be audited.
 
@@ -106,34 +112,43 @@ inside a dict literal (1), and smart quotes `“delta”` (1).
 
 ### Findings per rule
 
-| Rule | v0.8.0 | After parse fixes | After rule fixes | Suggested useful (v0.8.0) |
-| --- | ---: | ---: | ---: | ---: |
-| TL001 driver collect / toPandas | 22 | 22 | **6** | 0 / 22 |
-| TL002 coalesce(1) write | 1 | 1 | 1 | 1 / 1 |
-| TL003 loop-carried withColumn | 2 | 2 | 2 | 2 / 2 |
-| TL004 repartition(1) write | 0 | 0 | 0 | not estimable |
-| TL005 list(toLocalIterator()) | 0 | 0 | 0 | not estimable |
-| **Total** | **25** | **25** | **9** | **3 / 25** |
+| Rule | v0.8.0 | After parse fixes | After rule fixes | Useful (v0.8.0) | Useful (after) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| TL001 driver collect / toPandas | 22 | 22 | **6** | 1 / 22 | 1 / 6 |
+| TL002 coalesce(1) write | 1 | 1 | 1 | 0 / 1 | 0 / 1 |
+| TL003 loop-carried withColumn | 2 | 2 | 2 | 2 / 2 | 2 / 2 |
+| TL004 repartition(1) write | 0 | 0 | 0 | not estimable | not estimable |
+| TL005 list(toLocalIterator()) | 0 | 0 | 0 | not estimable | not estimable |
+| **Total** | **25** | **25** | **9** | **3 / 25** | **3 / 9** |
 
-**Suggested precision (unreviewed):** 3/25 = **12%** for v0.8.0, and 3/9 = **33%**
-after the rule fixes. That second number is tuned on the same data, so treat it as
-an upper bound. Suggested non-useful findings per KLOC fell from 0.20 to 0.05.
-The headline is low volume, not high precision: 25 findings in 112k lines, and
-TL001 was almost entirely noise.
+Labels over all 25 findings: 3 useful, 13 noise, 9 wrong. Of the 9 still
+reported: 3 useful, 5 noise, 1 wrong. Of the 16 removed: 0 useful, 7 noise,
+9 wrong.
+
+**Precision (agent-labeled, not human-reviewed):** 3/25 = **12%** for v0.8.0, and
+3/9 = **33%** after the rule fixes. That second number is tuned on the same data,
+so treat it as an upper bound. Non-useful findings per KLOC fell from 0.20 to
+0.05. The headline is low volume, not high precision: 25 findings in 112k lines,
+and TL001 was almost entirely noise. Per-rule samples are tiny (TL002 and TL003
+have 1 and 2 findings), so per-rule precision says little.
 
 ### Noisiest patterns (v0.8.0)
 
-| # | Pattern | Findings | Suggested | Changed? |
+| # | Pattern | Findings | Labels | Changed? |
 | --- | --- | ---: | --- | --- |
-| 1 | `spark.sql("SHOW / DESCRIBE / VACUUM ...").collect()` | 9 | noise (8), wrong (1) | Yes, removed |
+| 1 | `spark.sql("SHOW / DESCRIBE / VACUUM ...").collect()` | 9 | noise (7), wrong (2) | Yes, removed |
 | 2 | `spark.sql("SELECT COUNT(*) ..." or "... LIMIT 1").collect()` | 5 | wrong | Yes, removed |
 | 3 | `createDataFrame([...literal rows...]).collect()` | 2 | wrong | Yes, removed |
-| 4 | Library code collecting distinct keys or IDs to drive Python | 2 | noise (low confidence) | No: size depends on caller data |
+| 4 | Library code collecting distinct keys or IDs to drive Python | 2 | useful (1), noise (1) | No: size depends on caller data |
 | 5 | `toPandas()` in a conversion or plotting helper | 2 | noise | No |
-| 6 | `select(*aggregates).collect()` built by a helper; small config-file read | 2 | wrong / noise | No: not statically provable |
+| 6 | `select(*aggregates).collect()` built by a helper; small config-file read | 2 | wrong (1), noise (1) | No: not statically provable |
 
 Patterns 4–6 stay as warnings on purpose. Whether they are small depends on data
-the analyzer cannot see, and suppressing them would mean guessing.
+the analyzer cannot see, and suppressing them would mean guessing. Pattern 4
+contains the corpus's one useful TL001 finding (quinn `flatten_map`), which is
+why it can't be suppressed as a whole. The one `wrong` in pattern 6 (SynapseML
+scalers, `cdb1f1b7dc`) is a real false positive: every subclass passes only global
+aggregates, but proving that needs cross-class analysis Torchlight doesn't do.
 
 ## Rule changes (TL001)
 
@@ -156,28 +171,64 @@ lines that must still warn:
   bounded by the number of rows.
 
 Effect on the corpus: exactly the 16 triaged findings in patterns 1–3 are now
-`status=removed`, and **none of the findings suggested as useful were removed**.
+`status=removed`, and **none of them is labeled useful**. The second review
+re-checked each one at the pinned commit; for example, a non-dry-run `VACUUM`
+returns a single path. The two `DESCRIBE HISTORY` rows are small here because the
+tables are fresh demo and test tables; history size in general grows with commits.
 The 71 synthetic regression cases and the unit tests pass.
 
-## What to label first
+## Follow-up: platform `spark` in notebooks
 
-1. **The 10 rows tagged `[LOOK FIRST]`** in `suggested_reason`. These are the
-   suggestions that could most easily be wrong:
-   - TL001 `974e8b1fc7` (SynapseML, distinct tenant IDs), `ab9333aa9e` (quinn,
-     distinct map keys), `b52b3fbc5e` (pydeequ, public `toPandas` wrapper),
-     `cdb1f1b7dc` (SynapseML global aggregate), `297e3c9e4c` (quinn schema CSV).
-     Is collecting caller-sized data in a library helper useful or noise?
-   - TL002 `3e21e08d8e` and TL003 `dcc835238e`: right shape, intentional or small
-     in context. Do tutorials or intentional exports count as useful?
-   - Removed TL001 `7afbeaf794` (VACUUM), `e41b6f5609` and `6b6d7ebc9b` (DESCRIBE
-     HISTORY): confirm that removing them was right.
-2. **Bulk-label by `pattern`.** The 9 `sql-metadata`, 5 `sql-single-row` and 2
-   `literal-dataframe` rows were all removed by the rule fixes. One decision per
-   pattern confirms or reverts each change.
+Torchlight now treats `spark` as a SparkSession in notebooks whose metadata
+shows a platform that creates one (Databricks, Synapse/Fabric, AWS Glue
+interactive sessions, sparkmagic PySpark) and in Databricks `.py` exports. On
+this corpus that adds **10 findings** (9 TL001, 1 TL003). Both reviews confirmed
+that every one is on a real platform session and a real Spark DataFrame, so
+detection was right each time. Only one is useful: a Synapse tutorial that casts
+all ~96 columns of a CSV with `withColumn` in a loop (TL003).
 
-Filter the sheet on `status` and `pattern`, click `permalink`, and fill in `label`.
-`corpus/out/findings-with-context.csv` has the same rows with snippets if you
-have run `make benchmark` locally.
+The other 9 are TL001 in tutorials on small data: plotting conversions of a
+~100 KB panel or a table capped at 10,000 rows by an earlier chapter,
+`groupBy(<few categories>).count()`, and a data-quality rules table. The same
+code with an explicit `SparkSession.builder.getOrCreate()` was already flagged;
+the noise is TL001 not knowing data size, not the platform detection.
+
+| | Before | After platform `spark` |
+| --- | ---: | ---: |
+| Findings | 9 | 19 |
+| Useful | 3 | 4 |
+| Precision | 33% | 21% |
+
+Recall goes up and precision goes down. Whether that trade is worth it is a
+product decision, recorded in the pull request.
+
+## Labeling policy
+
+Two judgment calls decided every disagreement between the reviews:
+
+- **Library helpers whose result size depends on the caller.** `useful` when the
+  collected set can grow with the number of data rows and the code then builds
+  something per item (quinn `flatten_map` collects every distinct map key, then
+  adds one column per key). `noise` when the helper's whole purpose is the
+  conversion (a public `toPandas` wrapper: the size decision belongs to the
+  caller) or when size tracks schema width, tenants in an opt-in mode, or
+  benchmark trials rather than rows.
+- **Deliberate single-file exports in examples.** `noise`. The cookbook notebook
+  writes a 3.4 MB CSV several ways to compare the output, and `coalesce(1)` is the
+  lesson. Torchlight can't see intent, so TL002 will keep firing on such code;
+  that is acceptable, but it isn't useful here.
+
+The rows where the final label differs from the first-pass suggestion:
+
+| ID | Suggested | Final | Reason |
+| --- | --- | --- | --- |
+| `ab9333aa9e` | noise | useful | Distinct map keys are unbounded and drive a per-key projection |
+| `3e21e08d8e` | useful | noise | Intentional single-file export of a small tutorial file |
+| `b019581548` | noise | wrong | `DESCRIBE` of a one-column test fixture returns one field row |
+| `6c59490ccd` | useful | noise | An earlier chapter writes the plotted table with `limit(10000)` |
+
+To replace these with a human review, overwrite `label` and `note` in
+[`corpus/findings.csv`](../../corpus/findings.csv) and update this report.
 
 ## Known gaps (likely false negatives)
 
@@ -195,20 +246,21 @@ Noted while reading the code. No new rules were added.
 - **Dict or container receivers.** aws-glue-samples
   `raw["raw_skills"].select(...).collect()`, plus a joined, sorted `.collect()` of
   every skill version that then drives one fetch per row (TL001).
-- **Implicit notebook `spark`.** Databricks and Synapse notebooks use a predefined
-  `spark`. Re-running with `--assume-spark-session spark` adds 9 findings
-  (azure-synapse-samples 6, including one TL004; azure-databricks-cookbook 2;
-  SynapseML 1). These are unlabeled and not in the sheet.
+- **Implicit notebook `spark`.** Fixed for notebooks with platform metadata (see
+  [above](#follow-up-platform-spark-in-notebooks)). Notebooks without it, such as
+  Synapse notebooks saved with a plain `python3` kernel, still need
+  `--assume-spark-session`; doing that for every file adds findings that are not
+  in the sheet.
 - RDD `.collect()` (e.g. `df.rdd.map(...).collect()` in dataproc-templates) is out
   of scope for TL001 by design.
 
 ## Limitations
 
-- One agent's suggestions; zero human reviewers. Labeling the emitted findings
+- Two agents' labels, the second not blind to the first; zero human reviewers. Labeling the emitted findings
   gives precision only. Recall would need an independent audit of the source
   (see the [protocol](../../benchmarks/real-world-protocol.md)).
-- Tuned and evaluated on the same 12 repos. A held-out set split by project is
-  needed before any precision claim.
+- Tuned and evaluated on the same 12 repos. The [held-out
+  corpus](held-out-corpus.md) is the precision figure to quote.
 - The corpus skews toward samples, books and libraries. Proprietary production
   pipelines may look different.
 - Snippets and raw reports are not committed; licenses are permissive, but

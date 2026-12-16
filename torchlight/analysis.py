@@ -270,6 +270,24 @@ def sql_row_bound(text: str) -> int | None:
     return None
 
 
+def optional_members(annotation: ast.expr | None) -> list[ast.expr] | None:
+    """Members of `Optional[X]`, `Union[X, ...]` or `X | ...`, minus `None`."""
+    if isinstance(annotation, ast.BinOp) and isinstance(annotation.op, ast.BitOr):
+        members = [
+            *(optional_members(annotation.left) or [annotation.left]),
+            *(optional_members(annotation.right) or [annotation.right]),
+        ]
+    elif isinstance(annotation, ast.Subscript) and (
+        (isinstance(annotation.value, ast.Name) and annotation.value.id)
+        or (isinstance(annotation.value, ast.Attribute) and annotation.value.attr)
+    ) in {"Optional", "Union"}:
+        inner = annotation.slice
+        members = list(inner.elts) if isinstance(inner, ast.Tuple) else [inner]
+    else:
+        return None
+    return [m for m in members if not (isinstance(m, ast.Constant) and m.value is None)]
+
+
 def literal_rows(node: ast.Call) -> int | None:
     """createDataFrame([...]) with rows written in the source bounds its size."""
     data = first_argument(node, "data")
@@ -315,6 +333,9 @@ class SparkAnalyzer(ast.NodeVisitor):
         self.assignment_targets: set[str] = set()
         self.class_globals: dict[str, Value] | None = None
         self.parents: dict[ast.AST, ast.AST] = {}
+        self.platform_sessions: dict[str, Value] = {}
+        # Values of `return` statements in the function being analyzed.
+        self.returned: list[Value | None] | None = None
 
     def analyze(
         self, tree: ast.Module, source: str, cell: int | None = None
@@ -338,6 +359,14 @@ class SparkAnalyzer(ast.NodeVisitor):
     def forget(self) -> None:
         """Discard stale knowledge after an unparseable or opaque notebook cell."""
         self.state.clear()
+        self.state.update(self.platform_sessions)
+
+    def predefine_session(self, name: str, platform: str) -> None:
+        """A session the notebook platform provides in every cell, even after
+        opaque cells (it survives `%run`, `%sql`, and `%pip` restarts)."""
+        value = Value("session", f"SparkSession '{name}' predefined by {platform}")
+        self.platform_sessions[name] = value
+        self.state.setdefault(name, value)
 
     def _location(self, node: ast.AST) -> Location:
         # AST columns are UTF-8 byte offsets; diagnostics use character columns.
@@ -466,6 +495,15 @@ class SparkAnalyzer(ast.NodeVisitor):
             ]
             if function and function.kind == "session_type":
                 return Value("session", self._origin(node, "SparkSession constructor"))
+            if function and function.kind == "frame_function":
+                name = node.func.id if isinstance(node.func, ast.Name) else "function"
+                return Value(
+                    "frame",
+                    f"{self._origin(node, f'{name}() call')}; return value "
+                    + function.origin[0].lower()
+                    + function.origin[1:],
+                    row_limit=function.row_limit,
+                )
             if (
                 function
                 and function.kind == "materializer"
@@ -702,6 +740,13 @@ class SparkAnalyzer(ast.NodeVisitor):
                 annotation = ast.parse(annotation.value, mode="eval").body
             except SyntaxError:
                 return None
+        members = optional_members(annotation)
+        if members is not None:
+            # Optional[X] / X | None: any method call proves the non-None branch.
+            values = [self._annotation(member, node) for member in members]
+            if values and all(values) and len({v.kind for v in values}) == 1:
+                return values[0]
+            return None
         if isinstance(annotation, ast.Name):
             value = self.state.get(annotation.id)
         elif isinstance(annotation, ast.Attribute):
@@ -885,6 +930,13 @@ class SparkAnalyzer(ast.NodeVisitor):
         ]:
             self._expr(expression)
         self.state.pop(node.name, None)
+        # A plain, undecorated `def f(...) -> DataFrame` returns a DataFrame. Async
+        # functions return coroutines and decorators may change the return type.
+        returns = (
+            self._annotation(node.returns, node)
+            if isinstance(node, ast.FunctionDef) and not node.decorator_list
+            else None
+        )
         outer = self.state.copy()
         self.state = (
             self.class_globals if self.class_globals is not None else outer
@@ -901,13 +953,30 @@ class SparkAnalyzer(ast.NodeVisitor):
             self.class_globals,
         )
         self.loop_ids, self.assignment_targets, self.class_globals = [], set(), None
+        outer_returns, self.returned = self.returned, []
         self._block(node.body)
+        returned, self.returned = self.returned, outer_returns
         self.state = outer
         self.loop_ids, self.assignment_targets, self.class_globals = (
             loops,
             targets,
             class_globals,
         )
+        if returns is not None and returns.kind == "frame":
+            bounds = [
+                v.row_limit if v and v.kind == "frame" else None for v in returned
+            ]
+            self.state[node.name] = Value(
+                "frame_function",
+                returns.origin,
+                # Bounded only if every return statement provably is.
+                row_limit=max(bounds) if bounds and None not in bounds else None,
+            )
+
+    def visit_Return(self, node):
+        value = self._expr(node.value)
+        if self.returned is not None:
+            self.returned.append(value)
 
     visit_AsyncFunctionDef = visit_FunctionDef
 

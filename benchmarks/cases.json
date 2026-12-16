@@ -456,6 +456,20 @@
       "rationale": "Real-world corpus pattern literal-dataframe (2 TL001 findings judged wrong): a literal list or tuple of rows bounds the result by its length. Data built at runtime (pandas, RDDs, comprehensions, repetition) still warns, as does a later expanding join.",
       "source": ["from pyspark.sql import SparkSession", "spark = SparkSession.builder.getOrCreate()", "empty = spark.createDataFrame([], 'id: int, a: int')", "print(empty.collect())", "one = spark.createDataFrame(data=[[1, 1]], schema='id: int, a: int')", "one.toPandas()", "spark.createDataFrame(pandas_df).collect()", "spark.createDataFrame([(i,) for i in range(n)]).collect()", "spark.createDataFrame([(1,)] * n).collect()", "one.join(spark.table('events'), 'id').collect()"],
       "expected": [["TL001", 7, null], ["TL001", 8, null], ["TL001", 9, null], ["TL001", 10, null]]
+    },
+    {
+      "name": "annotated-optional-parameter",
+      "description": "Parameters annotated Optional[DataFrame], Union[DataFrame, None], or DataFrame | None.",
+      "rationale": "Calling a DataFrame method proves the non-None branch, so these count like a bare DataFrame annotation. A union with a non-DataFrame member (here int) stays unknown.",
+      "source": ["from typing import Optional, Union", "from pyspark.sql import DataFrame", "", "def report(a: Optional[DataFrame], b: DataFrame | None, c: Union[DataFrame, None], d: \"Optional[DataFrame]\", e: Union[DataFrame, int]):", "    a.collect()  # warn TL001", "    b.toPandas()  # warn TL001", "    c.collect()  # warn TL001", "    d.collect()  # warn TL001", "    e.collect()"],
+      "expected": [["TL001", 5, null], ["TL001", 6, null], ["TL001", 7, null], ["TL001", 8, null]]
+    },
+    {
+      "name": "annotated-return",
+      "description": "Calls to same-file functions annotated -> DataFrame.",
+      "rationale": "An undecorated, non-async def annotated -> DataFrame returns a DataFrame. If every return statement is provably bounded, the call keeps that bound; one unknown return path makes it unbounded. Decorated and async functions, and results reassigned fresh on each loop iteration, stay quiet.",
+      "source": ["import functools", "from pyspark.sql import DataFrame, SparkSession", "", "def load(spark: SparkSession) -> DataFrame:", "    return spark.read.parquet(\"events\")", "", "def sample(spark: SparkSession) -> DataFrame:", "    return spark.read.parquet(\"events\").limit(10)", "", "def maybe_small(spark, flag) -> \"DataFrame\":", "    if flag:", "        return spark.read.parquet(\"events\").limit(5)", "    return build_elsewhere()", "", "async def load_async() -> DataFrame: ...", "", "@functools.cache", "def cached() -> DataFrame: ...", "", "def main(spark: SparkSession, columns):", "    load(spark).collect()  # warn TL001", "    sample(spark).collect()", "    maybe_small(spark, True).toPandas()  # warn TL001", "    load_async().collect()", "    cached().collect()", "    for name in columns:", "        fresh = load(spark)", "        fresh = fresh.withColumn(name, None)", "    carried = load(spark)", "    for name in columns:", "        carried = carried.withColumn(name, None)  # warn TL003", "    load(spark).coalesce(1).write.parquet(\"out\")  # warn TL002"],
+      "expected": [["TL001", 21, null], ["TL001", 23, null], ["TL003", 31, null], ["TL002", 32, null]]
     }
   ]
 }

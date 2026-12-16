@@ -11,6 +11,10 @@ precision-first boundary can miss risks in project helper functions, dynamic
 wrappers, object attributes, or containers. Analysis is local to a file, not
 interprocedural or cross-file. RDDs and SQL strings are not analyzed. Function
 bodies use definition-site knowledge and annotations, not simulated calls.
+`Optional[DataFrame]` and `DataFrame | None` count like `DataFrame`. A call to an
+undecorated, non-async function in the same file annotated `-> DataFrame`
+returns a DataFrame; it keeps a row bound only if every `return` in the body is
+provably bounded. Annotations on class attributes (`self.df`) are not used.
 
 A literal nonnegative `.limit()` or known global aggregation can establish a row
 bound. Joins, unions, generators, and other recognized expanding operations can
@@ -36,6 +40,14 @@ Notebooks whose `language_info.name` (or, without it, `kernelspec.language`) is
 not Python, such as Scala, .NET, SQL, or R notebooks, are not parsed as Python.
 Only their `%%pyspark` cells are analyzed. Notebooks without language metadata are
 treated as Python.
+
+Notebooks whose metadata shows a platform that creates a SparkSession named
+`spark` before the first cell treat `spark` as one: Databricks
+(`application/vnd.databricks.v1+notebook` metadata), Synapse and Fabric
+(`synapse_pyspark`, `synapse_spark`, `synapse_sparkdotnet` kernels), AWS Glue
+interactive sessions (`glue_pyspark`), and the sparkmagic PySpark kernel
+(`pysparkkernel`). That session survives opaque cells; rebinding `spark` replaces
+it. Other notebooks still need `--assume-spark-session`.
 
 Torchlight does not load `%run` targets or reconstruct interactive execution.
 
