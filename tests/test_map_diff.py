@@ -5,8 +5,9 @@ import contextlib
 import io
 import json
 
-from tests.test_git import GitRepository
-from tests.test_map import ETL
+from test_git import GitRepository
+from test_map import ETL
+
 from torchlight.cli import main
 
 READ = 'orders = spark.table("sales.orders")\n'
