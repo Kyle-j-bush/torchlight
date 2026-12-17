@@ -4,6 +4,7 @@
 import contextlib
 import io
 import json
+import os
 
 from test_git import GitRepository
 from test_map import ETL
@@ -77,7 +78,7 @@ class MapDiffTests(GitRepository):
         path.parent.rmdir()
         self.write("added.py", READ)
         output = self.diff("old", "old/job.py")
-        self.assertEqual(output.count("old/job.py"), 1)
+        self.assertEqual(output.count(os.path.join("old", "job.py")), 1)
         self.assertIn("inputs 1 → 0 · outputs 1 → 0", output)
         self.assertIn("- input: orders = table sales.orders", output)
         self.assertIn("- output: parquet out", output)
