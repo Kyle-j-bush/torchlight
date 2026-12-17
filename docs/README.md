@@ -33,7 +33,7 @@ the files it scans. Its core has no third-party runtime dependencies.
 - [Synthetic regression corpus](../benchmarks/README.md).
 - [Contributing](../CONTRIBUTING.md) and [security](../SECURITY.md).
 
-These guides describe v0.8.0, including rationale-backed regressions, labeler
+These guides describe v0.9.0, including [pipeline maps](map.md), rationale-backed regressions, labeler
 provenance, a public-example rehearsal, explicit plugins, validation tooling,
 five rules, Databricks Python exports, Git comparison, and the pre-1.0 Python API.
 Spark-version targeting flags and

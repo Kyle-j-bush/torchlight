@@ -13,6 +13,8 @@ v0.7.0 adds explicit detector plugins, synthetic scan timing, and private local
 validation tools. The permissioned-corpus evaluation itself is still blocked on data.
 v0.8.0 adds realistic-pattern regression proposals, labeler provenance, and a
 public-example rehearsal. Independent human-labeled production evaluation is open.
+v0.9.0 adds `torchlight map`, a static picture of a PySpark job, plus real-world
+and held-out corpus measurements labeled by AI review, not humans.
 
 ## Shipped in v0.3.0
 
@@ -59,6 +61,16 @@ public-example rehearsal. Independent human-labeled production evaluation is ope
 - [Local pilot tooling](../../benchmarks/local-validation.md): permissioned snapshots,
   blank blind labels, per-rule counts, and optional two-reviewer decision agreement.
   No real corpus/labels have been supplied; this is not completed accuracy validation.
+
+## Shipped in v0.9.0
+
+- [`torchlight map`](../map.md): reads, shuffles, runs and writes drawn from the
+  code alone, with a receipt and cache tip, JSON for coding agents, blast radius
+  and before/after diffs against a Git base, and an example PR comment workflow.
+- A 12-project real-world corpus and an 8-project held-out corpus, never used for
+  tuning. Precision is agent-labeled (25% held-out), not human-reviewed.
+- Platform notebooks (Databricks, Synapse/Fabric, Glue, sparkmagic) treat `spark`
+  as a SparkSession; `Optional[DataFrame]` and same-file `-> DataFrame` helpers.
 
 ## Shipped in v0.8.0
 
@@ -110,4 +122,4 @@ A 1.0 decision should be gated on stable interfaces, reproducible real-world
 quality evidence, and dependable CI ergonomics—not a target rule count. The
 synthetic corpus is regression coverage, not production accuracy. No external
 review, real-world benchmark, production performance, or broad-roadmap completion
-is implied by v0.8.0. The public-example rehearsal is workflow evidence only.
+is implied by v0.9.0. The corpus measurements are agent-labeled, not human-reviewed.

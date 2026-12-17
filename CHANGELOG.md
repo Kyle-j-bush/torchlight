@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.9.0 — 2026-12-17
+
 ### Fixed
 
 - `--changed-from` on Git older than 2.44 failed with a cryptic
@@ -27,11 +29,24 @@
 
 ### Added
 
+- `torchlight map`: draws what a PySpark file asks Spark to do, without running
+  it. A headline counts inputs, outputs, shuffles, runs, and how many times inputs
+  are read (following `cache()` in source order). Output is a terminal lane
+  graph, a Mermaid flowchart, or Markdown for pull requests and job summaries.
+  Code Torchlight does not follow shows as `?` instead of a guess. See the
+  [pipeline map guide](docs/map.md). `torchlight map ...` is a subcommand, so to
+  scan a directory literally named `map`, write `./map`.
 - `torchlight map` Spark Receipt: under the headline, a tally of reads and shuffles
   per run, plus one tip naming the DataFrame to `cache()` and the line to put it
   after. The tip is found by re-counting the flow with each candidate cached, so it
   never claims a saving the simulation does not show. Numbers are upper bounds; see
   [the receipt](docs/map.md#the-receipt).
+- `torchlight map --format json`: a short, stable summary (`schema_version: 1`) of
+  counts, reads, shuffles, runs, writes and uncached recomputes with line
+  numbers, so coding agents can check their own Spark edits. See
+  [For coding agents](docs/map.md#for-coding-agents).
+- `torchlight map --blast-radius REF PATHS` shows which Spark outputs and runs a
+  Git change affects, with a highlighted Mermaid diagram in Markdown.
 - `torchlight map --changed-from REF` shows how a change affects a pipeline's
   inputs, outputs, shuffles, runs and repeated reads. Mermaid and Markdown
   highlight additions and show removals with dashed outlines.
@@ -41,19 +56,6 @@
   request and updates it in place. The full map also goes to the job summary;
   long output is cut with a link. Fork pull requests get the job summary only.
   See [Post the map on pull requests](docs/map.md#post-the-map-on-pull-requests).
-- `torchlight map`: draws what a PySpark file asks Spark to do, without running
-  it. A headline counts inputs, outputs, shuffles, runs, and how many times inputs
-  are read (following `cache()` in source order). Output is a terminal lane
-  graph, a Mermaid flowchart, or Markdown for pull requests and job summaries.
-  Code Torchlight does not follow shows as `?` instead of a guess. See the
-  [pipeline map guide](docs/map.md). `torchlight map ...` is a subcommand, so to
-  scan a directory literally named `map`, write `./map`.
-- `torchlight map --format json`: a short, stable summary (`schema_version: 1`) of
-  counts, reads, shuffles, runs, writes and uncached recomputes with line
-  numbers, so coding agents can check their own Spark edits. See
-  [For coding agents](docs/map.md#for-coding-agents).
-- `torchlight map --blast-radius REF PATHS` shows which Spark outputs and runs a
-  Git change affects, with a highlighted Mermaid diagram in Markdown.
 - A [real-world corpus benchmark](docs/benchmarks/real-world-corpus.md): 12
   permissively licensed PySpark projects pinned by commit, `make benchmark` to
   fetch and scan them, and a labeling sheet (`corpus/findings.csv`). All 25

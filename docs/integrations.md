@@ -29,13 +29,13 @@ After setting up Python 3.12+ in your workflow:
 
 ```yaml
 - name: Install Torchlight
-  run: python -m pip install torchlight-spark==0.8.0
+  run: python -m pip install torchlight-spark==0.9.0
 - name: Review Spark code
   run: torchlight --format github jobs/ notebooks/
 ```
 
-Version 0.8.0 supports project configuration, baselines, Git comparison, SARIF,
-five rules, and Databricks Python source notebooks.
+Version 0.9.0 supports project configuration, baselines, Git comparison, SARIF,
+five rules, Databricks Python source notebooks, and [pipeline maps](map.md).
 Run from your project's root. Pin setup and checkout actions by full commit SHA in production
 workflows.
 
@@ -71,7 +71,7 @@ A [second example](../.github/examples/torchlight-map-comment.yml) posts the
 ```yaml
 repos:
   - repo: https://github.com/Kyle-j-bush/torchlight
-    rev: v0.8.0
+    rev: v0.9.0
     hooks:
       - id: torchlight
 ```

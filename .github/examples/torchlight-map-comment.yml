@@ -2,7 +2,7 @@
 # Posts ONE sticky pull request comment with the pipeline map of each changed
 # .py/.ipynb file. See docs/map.md ("Post the map on pull requests").
 #
-# Requires a Torchlight release that includes `torchlight map`. Replace the
+# Requires Torchlight v0.9.0+ (the first release with `torchlight map`). Replace the
 # version below with the latest release from https://pypi.org/project/torchlight-spark/.
 #
 # Safety: this runs on `pull_request` and only reads code. Do NOT switch it to
@@ -35,7 +35,7 @@ jobs:
           python-version: "3.12"
       # Installed from PyPI at a pinned version, never from the PR checkout.
       - name: Install Torchlight
-        run: python -m pip install torchlight-spark==0.8.0
+        run: python -m pip install torchlight-spark==0.9.0
       - name: Map changed files
         id: map
         shell: bash

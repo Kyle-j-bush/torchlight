@@ -124,7 +124,7 @@ Exit code 0 means clean, 1 means findings, and 2 means scan errors only. Pre-com
 ```yaml
 repos:
   - repo: https://github.com/Kyle-j-bush/torchlight
-    rev: v0.8.0
+    rev: v0.9.0
     hooks:
       - id: torchlight
 ```
