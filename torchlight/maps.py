@@ -577,10 +577,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--format",
-        choices=("text", "mermaid", "markdown"),
+        choices=("text", "mermaid", "markdown", "json"),
         default="text",
-        help="text (terminal, default), mermaid, or markdown (Mermaid with a "
-        "headline, for pull request comments and job summaries).",
+        help="text (terminal, default), mermaid, markdown (Mermaid with a "
+        "headline, for pull request comments and job summaries), or json "
+        "(a short summary for coding agents).",
     )
     parser.add_argument(
         "--color",
@@ -681,6 +682,7 @@ def main(argv: list[str]) -> int:
     ascii_only = args.ascii or not can_encode("".join(UNICODE.values()))
     color = use_color(args.color)
     seen: set[Path] = set()
+    graphs: list[FlowGraph] = []
     for file in files:
         if file.resolve() in seen:
             continue
@@ -691,12 +693,22 @@ def main(argv: list[str]) -> int:
             if file in explicit and not file_errors:
                 empty.append(file)
             continue
-        if args.format == "mermaid":
+        if args.format == "json":
+            graphs.append(graph)
+        elif args.format == "mermaid":
             outputs.append(render_mermaid(graph))
         elif args.format == "markdown":
             outputs.append(render_markdown(graph))
         else:
             outputs.append(render_text(graph, color=color, ascii_only=ascii_only))
+
+    if args.format == "json":
+        from torchlight.mapjson import render_json
+
+        print(render_json(graphs, empty, errors))
+        for error in errors:
+            print(f"torchlight: {error}", file=sys.stderr)
+        return 2 if errors else 0
 
     # Mermaid has one diagram per document: use markdown for several files.
     text = "\n\n".join(outputs)

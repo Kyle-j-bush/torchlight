@@ -129,12 +129,60 @@ unchanged. Nothing in the receipt runs Spark or reads your data.
   torchlight map --format markdown jobs/ >> "$GITHUB_STEP_SUMMARY"
   ```
 
+- `json`: one JSON document for all files, for coding agents (see below).
+
 Directories are searched like `torchlight` scans them, honoring configured
 excludes and `assume-spark-session`. Files without any Spark DataFrame flow are
 skipped; a file named on the command line says so.
 
 Exit codes: 0 when every input was read, 2 when any file could not be read or
 parsed (the others are still mapped).
+
+## For coding agents
+
+`torchlight map --format json FILE...` prints one short JSON document an agent
+can read before and after an edit, to see whether it added a shuffle or made an
+input get read more times. It is stable (`schema_version: 1`) and sorted, and
+`line` is where to look. For the example above (trimmed):
+
+```json
+{
+  "schema_version": 1,
+  "files": [
+    {
+      "path": "etl.py",
+      "headline": "2 inputs -> 2 outputs - 3 shuffles - 3 runs - inputs read up to 3x",
+      "counts": {"inputs": 2, "outputs": 2, "shuffles": 3, "runs": 3,
+                 "loop_runs": 0, "unknown": 0, "max_reads": 3},
+      "inputs": [{"label": "parquet s3://lake/orders", "line": 4,
+                  "name": "orders", "cell": null, "reads": 3}],
+      "shuffles": [{"label": "join customers on customer_id", "line": 6}],
+      "runs": [{"label": "count()", "line": 8, "in_loop": false}],
+      "outputs": [{"label": "csv s3://reports/daily (overwrite)", "line": 10}],
+      "unknowns": [],
+      "recomputed": [{"name": "enriched", "line": 7, "runs": 3}]
+    }
+  ],
+  "errors": []
+}
+```
+
+- `counts` are the headline numbers. `runs` includes writes; `loop_runs` are the
+  runs inside a loop.
+- `recomputed` lists uncached DataFrames that several runs redo.
+- `cell` is the notebook cell number, or `null` in a `.py` file.
+- A file with no Spark flow is left out, unless you named it: then it is listed
+  with zero counts and empty lists.
+- Errors are in `errors` and on stderr, and the exit code is 2.
+
+To use it, paste this into `AGENTS.md` or `CLAUDE.md`:
+
+```markdown
+Before and after editing Spark code, run `torchlight map --format json <changed files>`.
+Compare `counts.shuffles`, `counts.max_reads` and `counts.runs` (and `recomputed`).
+If any went up, or `unknown` did, say why in your summary or undo the change.
+Use each entry's `line` to find the step.
+```
 
 ## Limits
 
