@@ -8,7 +8,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.test_map import ETL, PRELUDE
+from test_map import ETL, PRELUDE
+
 from torchlight.cli import main
 
 FILE_KEYS = [
