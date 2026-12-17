@@ -16,7 +16,7 @@ from pathlib import Path
 
 from torchlight.config import ConfigError, load_config
 from torchlight.files import SOURCE_SUFFIXES, iter_source_files
-from torchlight.flow import FlowGraph, FlowStats, record_file, shorten
+from torchlight.flow import FlowGraph, FlowNode, FlowStats, record_file, shorten
 from torchlight.receipt import receipt_lines
 
 UNICODE = {
@@ -134,7 +134,7 @@ def headline(stats: FlowStats, glyphs: dict[str, str] = UNICODE) -> str:
     return f" {dot} ".join(parts)
 
 
-def location_text(box: Box, glyphs: dict[str, str] = UNICODE) -> str:
+def location_text(box: Box | FlowNode, glyphs: dict[str, str] = UNICODE) -> str:
     location = box.location
     prefix = f"cell {location.cell} " if location.cell is not None else ""
     lines = f"L{location.line}"
@@ -143,12 +143,13 @@ def location_text(box: Box, glyphs: dict[str, str] = UNICODE) -> str:
     return prefix + lines
 
 
-def boxes(graph: FlowGraph) -> list[Box]:
+def boxes(graph: FlowGraph, *, highlights: dict[int, str] | None = None) -> list[Box]:
     """Collapse straight runs of simple steps into one box, in recorded order."""
     stats = graph.stats()
     children = graph.children()
     result: dict[int, Box] = {}
     owner: dict[int, int] = {}
+    highlights = highlights or {}
     for node in graph.nodes.values():
         parents = list(dict.fromkeys(owner[p] for p in node.parents))
         if (
@@ -160,6 +161,7 @@ def boxes(graph: FlowGraph) -> list[Box]:
             and children[node.parents[0]] == [node.id]
             and not previous.cached
             and node.location.cell == previous.location.cell
+            and highlights.get(node.id) == highlights.get(previous.id)
         ):
             previous.labels.append(node.label)
             previous.members.append(node.id)
@@ -482,11 +484,16 @@ MERMAID_CLASSES = {
     "unknown": "fill:#ffffff,stroke:#8c959f,color:#57606a,stroke-dasharray:4 3",
     "merge": "fill:#eef1ff,stroke:#5865c9,color:#1f2766",
     "note": "fill:#fff8e6,stroke:#c99a06,color:#3d2e00,stroke-dasharray:4 3",
+    "touched": "fill:#ffdfa6,stroke:#9a5b00,color:#362000,stroke-width:3px",
+    "downstream": "fill:#ddedff,stroke:#2f6fb3,color:#0b2a4a,stroke-dasharray:4 3",
 }
 
 
-def render_mermaid(graph: FlowGraph, *, title: bool = True) -> str:
-    items = boxes(graph)
+def render_mermaid(
+    graph: FlowGraph, *, title: bool = True, highlights: dict[int, str] | None = None
+) -> str:
+    highlights = highlights or {}
+    items = boxes(graph, highlights=highlights)
     stats = graph.stats()
     notes = recompute_notes(items)
     lines = []
@@ -520,7 +527,7 @@ def render_mermaid(graph: FlowGraph, *, title: bool = True) -> str:
             extras.append(f"recomputed by {notes[box.id]} runs")
         text += "<br/><small>" + mermaid_escape(" · ".join(extras)) + "</small>"
         start, end = MERMAID_SHAPES[box.kind]
-        style = box.kind
+        style = highlights.get(box.id, box.kind)
         return f"    n{box.id}{start}{text}{end}:::{style}"
 
     for scope, members in by_scope.items():
@@ -532,8 +539,9 @@ def render_mermaid(graph: FlowGraph, *, title: bool = True) -> str:
             lines.append("  end")
     for box in items:
         for parent in box.parents:
-            lines.append(f"    n{parent} --> n{box.id}")
-    used = {box.kind for box in items}
+            arrow = "==>" if parent in highlights and box.id in highlights else "-->"
+            lines.append(f"    n{parent} {arrow} n{box.id}")
+    used = {highlights.get(box.id, box.kind) for box in items}
     lines += [
         f"  classDef {name} {style}"
         for name, style in MERMAID_CLASSES.items()
@@ -582,6 +590,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="text (terminal, default), mermaid, markdown (Mermaid with a "
         "headline, for pull request comments and job summaries), or json "
         "(a short summary for coding agents).",
+    )
+    parser.add_argument(
+        "--blast-radius",
+        metavar="REF",
+        help="Summarize Spark flow changed since REF and HEAD's merge base (text or markdown).",
     )
     parser.add_argument(
         "--color",
@@ -634,7 +647,10 @@ def can_encode(text: str) -> bool:
 def main(argv: list[str]) -> int:
     from torchlight.config import valid_session_name
 
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.blast_radius is not None and args.format not in {"text", "markdown"}:
+        parser.error("--blast-radius supports --format text or markdown")
     try:
         config = load_config(config_path=args.config, no_config=args.no_config)
     except ConfigError as exc:
@@ -651,6 +667,17 @@ def main(argv: list[str]) -> int:
             return 2
         sessions = tuple(args.assume_spark_session)
     config = replace(config, assume_sessions=sessions)
+
+    if args.blast_radius is not None:
+        from torchlight.blast import run
+
+        return run(
+            args.paths,
+            args.blast_radius,
+            config,
+            markdown=args.format == "markdown",
+            ascii_only=args.ascii or not can_encode("".join(UNICODE.values())),
+        )
 
     errors: list[str] = []
     outputs: list[str] = []
