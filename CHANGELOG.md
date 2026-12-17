@@ -27,6 +27,11 @@
 
 ### Added
 
+- `torchlight map` Spark Receipt: under the headline, a tally of reads and shuffles
+  per run, plus one tip naming the DataFrame to `cache()` and the line to put it
+  after. The tip is found by re-counting the flow with each candidate cached, so it
+  never claims a saving the simulation does not show. Numbers are upper bounds; see
+  [the receipt](docs/map.md#the-receipt).
 - `torchlight map`: draws what a PySpark file asks Spark to do, without running
   it. A headline counts inputs, outputs, shuffles, runs, and how many times inputs
   are read (following `cache()` in source order). Output is a terminal lane

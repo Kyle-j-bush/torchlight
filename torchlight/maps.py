@@ -17,6 +17,7 @@ from pathlib import Path
 from torchlight.config import ConfigError, load_config
 from torchlight.files import SOURCE_SUFFIXES, iter_source_files
 from torchlight.flow import FlowGraph, FlowStats, record_file, shorten
+from torchlight.receipt import receipt_lines
 
 UNICODE = {
     "input": "●",
@@ -239,7 +240,9 @@ class Painter:
         return f"\033[{COLORS[style]}m{text}\033[0m"
 
 
-ASCII_TEXT = str.maketrans({"→": "->", "…": "...", "×": "x", "⚠": "!", "·": "-"})
+ASCII_TEXT = str.maketrans(
+    {"→": "->", "…": "...", "×": "x", "⚠": "!", "·": "-", "—": "-"}
+)
 
 
 def box_text(box: Box, glyphs: dict[str, str], paint: Painter) -> str:
@@ -399,10 +402,10 @@ def render_text(
     paint = Painter(color)
     items = boxes(graph)
     stats = graph.stats()
-    out = [
-        f"{paint(graph.path, 'bold')}  {headline(stats, glyphs)}",
-        "",
-    ]
+    out = [f"{paint(graph.path, 'bold')}  {headline(stats, glyphs)}"]
+    for line in receipt_lines(graph):
+        out.append("  " + (line.translate(ASCII_TEXT) if ascii_only else line))
+    out.append("")
     for index, part in enumerate(components(items)):
         if index:
             out.append("")
@@ -541,12 +544,15 @@ def render_mermaid(graph: FlowGraph, *, title: bool = True) -> str:
 
 def render_markdown(graph: FlowGraph) -> str:
     stats = graph.stats()
+    receipt = [f"- {line}" for line in receipt_lines(graph)]
     return "\n".join(
         [
             f"#### `{graph.path}`",
             "",
             f"**{headline(stats)}**",
             "",
+            *receipt,
+            *([""] if receipt else []),
             "```mermaid",
             render_mermaid(graph, title=False),
             "```",

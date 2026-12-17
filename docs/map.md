@@ -33,6 +33,8 @@ top.toPandas().to_csv("top.csv")
 
 ```text
 etl.py  2 inputs → 2 outputs · 3 shuffles · 3 runs · inputs read up to 3×
+  Receipt: reads orders 3×, customers 3× · shuffles 5× (3 in the code) · 3 runs
+  Tip: cache `enriched` after L7 (before count() at L8) — saves up to 4 reads (orders 2×, customers 2×) and 2 repeated shuffles.
 
   ●    orders = parquet s3://lake/orders · read 3×   L4
   │ ●  customers = table crm.customers · read 3×     L5
@@ -82,6 +84,34 @@ branch to the right.
   `persist()` and `checkpoint()` in source order, so caching after the first run
   only helps later runs. It is an upper bound: Spark can sometimes reuse work.
 - **Unknowns** count `?` boxes.
+
+## The receipt
+
+Under the headline, the receipt tallies what the code will ask Spark to do, then
+gives one tip when caching would help.
+
+- **reads** is how many times each input is read, counting every run that redoes it.
+- **shuffles** is how many times shuffle steps run, repeats included. The headline
+  counts shuffle steps written in the code; the receipt adds "(N in the code)" when
+  repeats make the two differ.
+- **Tip** names the DataFrame to `cache()`, and where: after its line, before the
+  first run that needs it.
+
+The tip is found by simulation, not by rule of thumb. Torchlight tries caching each
+DataFrame that two or more runs redo, counts again, and keeps the one that saves the
+most input reads. Ties go to the most shuffles saved, then to the step nearest the
+runs. If no cache would save a read, there is no tip. A `cache()` placed after the
+first run only helps later runs, so the tip only ever points before the first run
+that needs it.
+
+Every number is an upper bound ("up to"): Spark can reuse work the source order
+does not show, such as shuffle files or its own caches, and Torchlight counts what
+the code says, not what Spark will do. Runs inside a loop are counted once, since
+the map cannot know how many times the loop turns, so a flow with a loop run in
+its path gets no tip.
+
+The receipt appears in `text` and `markdown` output. The Mermaid title is
+unchanged. Nothing in the receipt runs Spark or reads your data.
 
 ## Formats
 
