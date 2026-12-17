@@ -60,6 +60,12 @@ permissions can be restricted on fork pull requests; do not execute untrusted
 code with a privileged `pull_request_target` token. See [SARIF locations,
 fingerprints, and limitations](reporting.md).
 
+### Pipeline map on pull requests
+
+A [second example](../.github/examples/torchlight-map-comment.yml) posts the
+`torchlight map` of changed files as one updating pull request comment. See
+[Post the map on pull requests](map.md#post-the-map-on-pull-requests).
+
 ## Pre-commit
 
 ```yaml

@@ -35,6 +35,12 @@
 - `torchlight map --changed-from REF` shows how a change affects a pipeline's
   inputs, outputs, shuffles, runs and repeated reads. Mermaid and Markdown
   highlight additions and show removals with dashed outlines.
+- A copy-paste GitHub Actions workflow,
+  [`torchlight-map-comment.yml`](.github/examples/torchlight-map-comment.yml),
+  that posts the pipeline map of changed files as one comment on each pull
+  request and updates it in place. The full map also goes to the job summary;
+  long output is cut with a link. Fork pull requests get the job summary only.
+  See [Post the map on pull requests](docs/map.md#post-the-map-on-pull-requests).
 - `torchlight map`: draws what a PySpark file asks Spark to do, without running
   it. A headline counts inputs, outputs, shuffles, runs, and how many times inputs
   are read (following `cache()` in source order). Output is a terminal lane
