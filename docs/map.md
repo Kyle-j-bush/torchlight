@@ -239,8 +239,7 @@ The command exits 0 even when outputs are affected, or 2 on errors.
 Copy the [pinned workflow](../.github/examples/torchlight-map-comment.yml) into
 `.github/workflows/`. On each pull request it maps the changed `.py` and `.ipynb`
 files and keeps **one** comment up to date with each file's headline and diagram.
-It needs a Torchlight release that includes `torchlight map`; set the pinned
-version in the file to that release.
+It needs Torchlight 0.9.0 or newer, which the file pins.
 
 - **Changed files** come from `git diff` against the pull request's base commit.
   Deleted files are skipped, and names with spaces are handled.
