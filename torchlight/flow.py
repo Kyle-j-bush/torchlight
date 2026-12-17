@@ -109,6 +109,7 @@ class FlowNode:
     runs: bool = False
     output: bool = False
     cache_seq: int | None = None
+    cache_call: tuple[str, Location] | None = None
     warning: str | None = None
 
 
@@ -485,7 +486,9 @@ class FlowRecorder(SparkAnalyzer):
         parent = self._flow(value, receiver)
         if name in {"cache", "persist", "checkpoint", "localCheckpoint"}:
             if parent is not None and self.graph.nodes[parent].cache_seq is None:
-                self.graph.nodes[parent].cache_seq = self.sequence
+                frame = self.graph.nodes[parent]
+                frame.cache_seq = self.sequence
+                frame.cache_call = (name, self._location(node))
             return result
         if name in {"alias", "unpersist"}:
             return result
@@ -662,27 +665,22 @@ def record_file(
     path: Path, assume_sessions: tuple[str, ...] = ()
 ) -> tuple[FlowGraph, list[str]]:
     """Record one .py or .ipynb file's flow. Returns (graph, errors)."""
-    from torchlight.files import scan_python_source
-    from torchlight.notebooks import scan_notebook_source
-
-    recorder = FlowRecorder(str(path), assume_sessions)
     try:
         source = path.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeError) as exc:
-        return recorder.graph, [f"{path}: {exc}"]
-    scan = scan_notebook_source if path.suffix == ".ipynb" else scan_python_source
-    _, errors = scan(path, source, assume_sessions=assume_sessions, analyzer=recorder)
-    return recorder.graph, errors
+        return FlowGraph(str(path)), [f"{path}: {exc}"]
+    return record_source(source, str(path), assume_sessions)
 
 
 def record_source(
     source: str, path: str = "<source>", assume_sessions: tuple[str, ...] = ()
 ) -> tuple[FlowGraph, list[str]]:
-    """Record Python source held in memory."""
+    """Record Python or notebook source held in memory."""
     from torchlight.files import scan_python_source
+    from torchlight.notebooks import scan_notebook_source
 
     recorder = FlowRecorder(path, assume_sessions)
-    _, errors = scan_python_source(
-        Path(path), source, assume_sessions=assume_sessions, analyzer=recorder
-    )
+    file = Path(path)
+    scan = scan_notebook_source if file.suffix == ".ipynb" else scan_python_source
+    _, errors = scan(file, source, assume_sessions=assume_sessions, analyzer=recorder)
     return recorder.graph, errors

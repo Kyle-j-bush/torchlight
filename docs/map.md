@@ -113,6 +113,33 @@ its path gets no tip.
 The receipt appears in `text` and `markdown` output. The Mermaid title is
 unchanged. Nothing in the receipt runs Spark or reads your data.
 
+## Compare a change
+
+```sh
+torchlight map --changed-from origin/main job.py
+torchlight map --changed-from origin/main --format markdown jobs/
+```
+
+```text
+job.py  inputs 1 → 2 · shuffles 0 → 1 · runs 2 → 3 · inputs read up to 2× → 3×
+  + input: refunds = table crm.refunds at L4
+  + shuffle: groupBy day → count at L5
+  + run: show() at L5
+```
+
+Only changed files are mapped. The [Git comparison](git-comparison.md) compares
+the merge base of `origin/main` and `HEAD` with your working tree, including
+local edits. It needs Git 2.45+ and full history.
+
+`+` shows additions at current lines, `-` removals at old lines. New files are
+all `+`, deleted files all `-`. Mermaid and Markdown show both on one diagram
+per file, with additions in green and removals dashed in red.
+
+Moving lines or inserting notebook cells doesn't change a step. Torchlight
+matches each step by kind, label, DataFrame name and scope. It uses upstream
+steps to tell repeated calls apart, so inserting a filter doesn't mark every
+step below it as new. Cache changes appear on their own lines.
+
 ## Formats
 
 - `text` (default): the terminal drawing. Color is on when writing to a terminal
