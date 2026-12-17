@@ -143,7 +143,12 @@ def location_text(box: Box | FlowNode, glyphs: dict[str, str] = UNICODE) -> str:
     return prefix + lines
 
 
-def boxes(graph: FlowGraph, *, highlights: dict[int, str] | None = None) -> list[Box]:
+def boxes(
+    graph: FlowGraph,
+    *,
+    collapse: bool = True,
+    highlights: dict[int, str] | None = None,
+) -> list[Box]:
     """Collapse straight runs of simple steps into one box, in recorded order."""
     stats = graph.stats()
     children = graph.children()
@@ -153,7 +158,8 @@ def boxes(graph: FlowGraph, *, highlights: dict[int, str] | None = None) -> list
     for node in graph.nodes.values():
         parents = list(dict.fromkeys(owner[p] for p in node.parents))
         if (
-            node.kind == "step"
+            collapse
+            and node.kind == "step"
             and len(node.parents) == 1
             and (previous := result.get(owner[node.parents[0]]))
             and previous.kind == "step"
@@ -492,13 +498,24 @@ MERMAID_CLASSES = {
 def render_mermaid(
     graph: FlowGraph, *, title: bool = True, highlights: dict[int, str] | None = None
 ) -> str:
-    highlights = highlights or {}
     items = boxes(graph, highlights=highlights)
-    stats = graph.stats()
-    notes = recompute_notes(items)
+    heading = f"{graph.path} · {headline(graph.stats())}" if title else None
+    return mermaid_diagram(
+        items, recompute_notes(items), heading, highlights=highlights
+    )
+
+
+def mermaid_diagram(
+    items: list[Box],
+    notes: dict[int, int],
+    heading: str | None = None,
+    *,
+    highlights: dict[int, str] | None = None,
+) -> str:
+    highlights = highlights or {}
     lines = []
-    if title:
-        heading = f"{graph.path} · {headline(stats)}".replace('"', "'")
+    if heading:
+        heading = heading.replace('"', "'")
         lines += ["---", f'title: "{heading}"', "---"]
     lines.append("flowchart TD")
     by_scope: dict[str | None, list] = {}
@@ -569,6 +586,8 @@ def render_markdown(graph: FlowGraph) -> str:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    from torchlight.cli import git_revision
+
     parser = argparse.ArgumentParser(
         prog="torchlight map",
         description=(
@@ -595,6 +614,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--blast-radius",
         metavar="REF",
         help="Summarize Spark flow changed since REF and HEAD's merge base (text or markdown).",
+    )
+    parser.add_argument(
+        "--changed-from",
+        type=git_revision,
+        metavar="REF",
+        help="Show flow changes since the merge base of REF and HEAD.",
     )
     parser.add_argument(
         "--color",
@@ -649,8 +674,12 @@ def main(argv: list[str]) -> int:
 
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.blast_radius is not None and args.changed_from is not None:
+        parser.error("use either --blast-radius or --changed-from, not both")
     if args.blast_radius is not None and args.format not in {"text", "markdown"}:
         parser.error("--blast-radius supports --format text or markdown")
+    if args.changed_from is not None and args.format == "json":
+        parser.error("--changed-from supports --format text, mermaid or markdown")
     try:
         config = load_config(config_path=args.config, no_config=args.no_config)
     except ConfigError as exc:
@@ -667,6 +696,10 @@ def main(argv: list[str]) -> int:
             return 2
         sessions = tuple(args.assume_spark_session)
     config = replace(config, assume_sessions=sessions)
+    if args.changed_from is not None:
+        from torchlight.mapdiff import main as diff_main
+
+        return diff_main(args, config)
 
     if args.blast_radius is not None:
         from torchlight.blast import run

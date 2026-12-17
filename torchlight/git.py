@@ -82,6 +82,7 @@ class GitComparison:
     base: str
     changes: dict[str, PreviousSource | None]
     deleted: frozenset[str]
+    removed: dict[str, PreviousSource]  # Regular deletions only, not rename origins.
 
     @classmethod
     def from_ref(cls, root: Path, ref: str) -> "GitComparison":
@@ -145,25 +146,28 @@ class GitComparison:
         )
         changes: dict[str, PreviousSource | None] = {}
         deleted: set[str] = set()
+        removed: dict[str, PreviousSource] = {}
         for record in records:
             if not record:
                 continue
             old_mode, _, old_blob, _, status = record.split()
             name = os.fsdecode(next(records))
-            old_name = name
+            previous = (
+                PreviousSource(name, old_blob.decode())
+                if old_mode in {b":100644", b":100755"}
+                else None
+            )
             if status.startswith(b"R"):
                 deleted.add(name)
                 name = os.fsdecode(next(records))
             if status == b"D":
                 deleted.add(name)
+                if previous is not None:
+                    removed[name] = previous
             elif status == b"U":
                 raise GitError(f"{name}: unresolved merge conflict")
             else:
-                changes[name] = (
-                    PreviousSource(old_name, old_blob.decode())
-                    if old_mode in {b":100644", b":100755"}
-                    else None
-                )
+                changes[name] = previous
         # shortcut: unstaged moves to untracked names are additions; stage the move
         # to enable Git's similarity-based rename matching.
         for name in _git(
@@ -171,10 +175,10 @@ class GitComparison:
         ).split(b"\x00"):
             if name:
                 changes[os.fsdecode(name)] = None
-        return cls(root, base, changes, frozenset(deleted))
+        return cls(root, base, changes, frozenset(deleted), removed)
 
     def previous_source(self, name: str) -> bytes | None:
-        previous = self.changes[name]
+        previous = self.removed.get(name) or self.changes[name]
         return (
             None
             if previous is None
