@@ -4,7 +4,8 @@
 import unittest
 from dataclasses import replace
 
-from tests.test_map import ETL, PRELUDE, graph_of
+from test_map import ETL, PRELUDE, graph_of
+
 from torchlight.maps import render_markdown, render_mermaid, render_text
 from torchlight.receipt import receipt, receipt_lines
 
